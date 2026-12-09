@@ -97,6 +97,26 @@ textarea{resize:vertical;min-height:84px}
   .controls{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){.disc.spinning{animation:none}}
+
+input[type=number]{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0;text-transform:none;letter-spacing:0;font-weight:400;color:var(--ink)}
+.rating-box{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.rating-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px}
+.rating-head strong{font:700 13px var(--body);letter-spacing:.04em;text-transform:uppercase;color:var(--ink)}
+.rating-summary{font:600 13px var(--mono);color:var(--accent)}
+.rating-summary.ok{color:var(--ok)}
+.rating-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.rating-grid label{display:flex;flex-direction:column;gap:4px;font:600 11px var(--body);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);min-width:0}
+.rating-grid label small{font:400 11px var(--mono);text-transform:none;letter-spacing:0;opacity:.85}
+.score-badge{display:inline-block;background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:1px 9px;font:700 12px var(--mono);margin-left:8px;vertical-align:middle}
+.add-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px;display:flex;flex-direction:column;gap:10px}
+.add-card summary{font:700 15px var(--display);cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between}
+.add-card summary::-webkit-details-marker{display:none}
+.add-grid{display:grid;grid-template-columns:1.2fr 1fr 1.2fr auto;gap:10px;align-items:end;margin-top:8px}
+.add-grid label{display:flex;flex-direction:column;gap:4px;font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);min-width:0}
+@media (max-width:720px){
+  .rating-grid{grid-template-columns:1fr 1fr}
+  .add-grid{grid-template-columns:1fr}
+}
 </style>
 
 <style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
@@ -142,6 +162,19 @@ textarea{resize:vertical;min-height:84px}
       <div class="fields">
         <label>Álbum que escuché <input type="text" id="f-album" placeholder="Título del álbum" autocomplete="off"></label>
         <label>Fecha <input type="date" id="f-date"></label>
+        <div class="full rating-box">
+          <div class="rating-head">
+            <strong>Calificación del álbum</strong>
+            <span class="rating-summary" id="ratingSummary">Sin calificar aún</span>
+          </div>
+          <div class="rating-grid">
+            <label>Total canciones<small>del álbum</small><input type="number" id="f-tracks" min="0" step="1" placeholder="0"></label>
+            <label>Me gustaron mucho<small>peso 10</small><input type="number" id="f-r10" min="0" step="1" placeholder="0"></label>
+            <label>Más o menos<small>peso 8</small><input type="number" id="f-r8" min="0" step="1" placeholder="0"></label>
+            <label>Interesantes / parcial<small>peso 7</small><input type="number" id="f-r7" min="0" step="1" placeholder="0"></label>
+            <label>No me gustaron<small>peso 5</small><input type="number" id="f-r5" min="0" step="1" placeholder="0"></label>
+          </div>
+        </div>
         <label class="full">Canción favorita <input type="text" id="f-fav" autocomplete="off"></label>
         <label class="full">Qué aprendí o me sorprendió <textarea id="f-notes"></textarea></label>
         <label class="full">Me llevó a escuchar a… <input type="text" id="f-next" autocomplete="off"></label>
@@ -168,6 +201,16 @@ textarea{resize:vertical;min-height:84px}
   </section>
 
   <section id="p-art" hidden>
+    <details class="add-card" id="addCard">
+      <summary>+ Agregar nuevo artista al sorteo</summary>
+      <div class="add-grid">
+        <label>Nombre del artista <input type="text" id="a-name" placeholder="Ej. Silvana Estrada" autocomplete="off"></label>
+        <label>Género <input type="text" id="a-root" list="rootList" placeholder="Ej. Folk" autocomplete="off"><datalist id="rootList"></datalist></label>
+        <label>Subgéneros (separados por /) <input type="text" id="a-tags" placeholder="Ej. Indie Folk / Cantautora" autocomplete="off"></label>
+        <button class="primary" id="addArtBtn" type="button" style="padding:9px 16px;font-size:14px">Agregar</button>
+      </div>
+      <span class="msg" id="addArtMsg" role="status"></span>
+    </details>
     <div class="toolbar">
       <input type="text" id="q" placeholder="Buscar artista" aria-label="Buscar artista" autocomplete="off">
       <span class="cnt" id="artCnt"></span>
@@ -195,7 +238,8 @@ function h(tag, props, ...kids){
 }
 
 /* ---------- estado y guardado ---------- */
-const S = {artists:{}, entries:{}, settings:{root:'*', sub:'*'}};
+const S = {artists:{}, entries:{}, customArtists:{}, settings:{root:'*', sub:'*'}};
+function allArtists(){ return [...ARTISTS, ...Object.values(S.customArtists||{})]; }
 let db=null, mode='conectando', current=null, spinning=false;
 const LS_KEY='ruleta-musical-v1';
 let readyRes; const ready = new Promise(r=>readyRes=r);
@@ -208,7 +252,7 @@ function saveLocal(){
 }
 function loadLocal(){
   try{ const raw=localStorage.getItem(LS_KEY); if(raw){ const o=JSON.parse(raw);
-    S.artists=o.artists||{}; S.entries=o.entries||{}; S.settings=Object.assign({root:'*',sub:'*'},o.settings||{}); } mode='local'; }
+    S.artists=o.artists||{}; S.entries=o.entries||{}; S.customArtists=o.customArtists||{}; S.settings=Object.assign({root:'*',sub:'*'},o.settings||{}); } mode='local'; }
   catch(e){ mode='memory'; }
 }
 async function put(path, data, key, bucket){
@@ -253,7 +297,7 @@ async function init(){
 /* ---------- selección ---------- */
 function loggedCounts(){ const c={}; for(const e of Object.values(S.entries)) c[e.key]=(c[e.key]||0)+1; return c; }
 function inScope(a){ return (S.settings.root==='*'||a.root===S.settings.root) && (S.settings.sub==='*'||a.tags.includes(S.settings.sub)); }
-function pool(){ return ARTISTS.filter(a=>inScope(a) && !(S.artists[a.key]&&S.artists[a.key].ret)); }
+function pool(){ return allArtists().filter(a=>inScope(a) && !(S.artists[a.key]&&S.artists[a.key].ret)); }
 function pickWinner(list){
   const c=loggedCounts(), w=$('weighted').checked;
   const ws=list.map(a=> w ? (LW[(S.artists[a.key]&&S.artists[a.key].lvl)||'']||3)/(1+(c[a.key]||0)) : 1);
@@ -264,16 +308,17 @@ function pickWinner(list){
 
 /* ---------- controles de género ---------- */
 function buildRoot(){
-  const counts={}; ARTISTS.forEach(a=>counts[a.root]=(counts[a.root]||0)+1);
+  const list=allArtists(), counts={}; list.forEach(a=>counts[a.root]=(counts[a.root]||0)+1);
   const roots=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]||a.localeCompare(b,'es'));
-  const sel=$('root'); sel.replaceChildren(h('option',{value:'*',text:`Todos los géneros (${ARTISTS.length})`}),
+  const sel=$('root'); sel.replaceChildren(h('option',{value:'*',text:`Todos los géneros (${list.length})`}),
     ...roots.map(r=>h('option',{value:r,text:`${rootLabel(r)} (${counts[r]})`})));
+  const dl=$('rootList'); if(dl) dl.replaceChildren(...roots.filter(r=>r!=='No lo sé').map(r=>h('option',{value:r})));
   if(S.settings.root!=='*' && !counts[S.settings.root]) S.settings.root='*';
   sel.value=S.settings.root; buildSub();
 }
 function buildSub(){
   const sel=$('sub'), root=S.settings.root, tc={};
-  ARTISTS.filter(a=>root==='*'||a.root===root).forEach(a=>new Set(a.tags).forEach(t=>tc[t]=(tc[t]||0)+1));
+  allArtists().filter(a=>root==='*'||a.root===root).forEach(a=>new Set(a.tags).forEach(t=>tc[t]=(tc[t]||0)+1));
   const tags=Object.keys(tc).sort((a,b)=>tc[b]-tc[a]||a.localeCompare(b,'es'));
   sel.replaceChildren(h('option',{value:'*',text:'Todos los subgéneros'}), ...tags.map(t=>h('option',{value:t,text:`${t} (${tc[t]})`})));
   if(S.settings.sub!=='*' && !tc[S.settings.sub]) S.settings.sub='*';
@@ -285,7 +330,7 @@ function monthKey(){ const d=new Date(); return d.getFullYear()+'-'+String(d.get
 function monthName(){ return new Date().toLocaleDateString('es-MX',{month:'long',year:'numeric'}); }
 function today(){ const d=new Date(); return monthKey()+'-'+String(d.getDate()).padStart(2,'0'); }
 function renderInfo(){
-  const p=pool().length, total=ARTISTS.filter(inScope).length, ret=total-p;
+  const p=pool().length, total=allArtists().filter(inScope).length, ret=total-p;
   const mon=Object.values(S.entries).filter(e=>(e.date||'').startsWith(monthKey()) && (S.settings.root==='*'||e.root===S.settings.root)).length;
   $('poolInfo').textContent=`${p} artistas en el sorteo${ret?` · ${ret} retirados`:''} · ${monthName()}: ${mon} álbumes`;
 }
@@ -310,8 +355,12 @@ function renderDiary(){
   box.replaceChildren(...es.map(e=>h('div',{class:'item'},
     h('div',{class:'date',text:e.date||''}),
     h('div',{class:'body'},
-      h('div',null,h('span',{class:'who',text:e.artist}), e.album?h('span',{class:'alb',text:' · '+e.album}):null),
+      h('div',null,
+        h('span',{class:'who',text:e.artist}),
+        e.album?h('span',{class:'alb',text:' · '+e.album}):null,
+        e.rating&&e.rating.score!=null?h('span',{class:'score-badge',text:'★ '+e.rating.score+' / 10'}):null),
       h('div',{class:'tags'}, e.root?h('span',{class:'tag',text:rootLabel(e.root)}):null, ...(e.tags?e.tags.split(' / ').filter(Boolean).slice(0,3).map(t=>h('span',{class:'tag',text:t})):[])),
+      e.rating&&e.rating.score!=null?h('div',{class:'small',text:`Desglose (${e.rating.rated}${e.rating.total?'/'+e.rating.total:''} canciones): 10★×${e.rating.r10} · 8★×${e.rating.r8} · 7★×${e.rating.r7} · 5★×${e.rating.r5}`}):null,
       e.fav?h('div',{class:'small',text:'Canción favorita: '+e.fav}):null,
       e.notes?h('div',{class:'note',text:e.notes}):null,
       e.next?h('div',{class:'small',text:'Me llevó a: '+e.next}):null),
@@ -319,7 +368,7 @@ function renderDiary(){
 }
 function renderArt(){
   const q=$('q').value.trim().toLowerCase(), c=loggedCounts();
-  let list=ARTISTS.filter(inScope);
+  let list=allArtists().filter(inScope);
   const total=list.length;
   if(q) list=list.filter(a=>a.name.toLowerCase().includes(q));
   $('artCnt').textContent=`${list.length} de ${total}`;
@@ -341,7 +390,24 @@ function show(a){
   $('reelName').textContent=a.name;
   $('reelTags').replaceChildren(...[rootLabel(a.root), ...a.tags.slice(0,3)].map(t=>h('span',{class:'tag',text:t})));
 }
-function resetForm(){ ['f-album','f-fav','f-notes','f-next'].forEach(i=>$(i).value=''); $('f-date').value=today(); flash(''); }
+function readRating(){
+  const n = id => Math.max(0, parseInt($(id).value, 10) || 0);
+  const total=n('f-tracks'), r10=n('f-r10'), r8=n('f-r8'), r7=n('f-r7'), r5=n('f-r5');
+  const rated = r10 + r8 + r7 + r5;
+  const score = rated > 0 ? Math.round(((r10*10 + r8*8 + r7*7 + r5*5) / rated) * 100) / 100 : null;
+  return {total, r10, r8, r7, r5, rated, score};
+}
+function updateRatingUI(){
+  const r=readRating(), el=$('ratingSummary');
+  el.classList.remove('ok');
+  if(r.rated===0){ el.textContent = r.total ? `0 / ${r.total} canciones calificadas` : 'Sin calificar aún'; return; }
+  const sc = r.score.toFixed(2).replace(/\.?0+$/,'');
+  if(r.total > 0 && r.rated === r.total){ el.textContent=`Calificación: ${sc} / 10 · ✓ ${r.rated}/${r.total} canciones`; el.classList.add('ok'); }
+  else if(r.total > 0 && r.rated < r.total){ el.textContent=`Parcial: ${sc} / 10 · Faltan ${r.total-r.rated} de ${r.total}`; }
+  else if(r.total > 0 && r.rated > r.total){ el.textContent=`Calificación: ${sc} / 10 · ⚠ ${r.rated}/${r.total} (excede total)`; }
+  else { el.textContent=`Calificación: ${sc} / 10 · ${r.rated} canciones`; el.classList.add('ok'); }
+}
+function resetForm(){ ['f-album','f-fav','f-notes','f-next','f-tracks','f-r10','f-r8','f-r7','f-r5'].forEach(i=>$(i).value=''); $('f-date').value=today(); updateRatingUI(); flash(''); }
 function spin(){
   if(spinning) return;
   const list=pool();
@@ -375,11 +441,14 @@ $('saveBtn').addEventListener('click',async()=>{
   const album=$('f-album').value.trim();
   if(!album){ flash('Escribe el título del álbum.'); $('f-album').focus(); return; }
   const id='e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  const e={id,key:current.key,artist:current.name,root:current.root,tags:current.tags.join(' / '),album,date:$('f-date').value||today(),fav:$('f-fav').value.trim(),notes:$('f-notes').value.trim(),next:$('f-next').value.trim(),ts:Date.now()};
+  const r=readRating();
+  const rating = (r.rated>0 || r.total>0) ? r : null;
+  const e={id,key:current.key,artist:current.name,root:current.root,tags:current.tags.join(' / '),album,date:$('f-date').value||today(),rating,fav:$('f-fav').value.trim(),notes:$('f-notes').value.trim(),next:$('f-next').value.trim(),ts:Date.now()};
   $('saveBtn').disabled=true;
   await put('entries/'+id,e,id,'entries');
   $('saveBtn').disabled=false;
-  ['f-album','f-fav','f-notes','f-next'].forEach(i=>$(i).value='');
+  ['f-album','f-fav','f-notes','f-next','f-tracks','f-r10','f-r8','f-r7','f-r5'].forEach(i=>$(i).value='');
+  updateRatingUI();
   flash('Guardado. Ya puedes girar otra vez.');
 });
 document.querySelector('.tabs').addEventListener('click',e=>{
@@ -400,6 +469,21 @@ $('artList').addEventListener('change',e=>{ const s=e.target.closest('select[dat
 $('artList').addEventListener('click',e=>{ const b=e.target.closest('button[data-ret]'); if(!b) return;
   const k=b.dataset.ret; saveArtist(k,{ret:!(S.artists[k]&&S.artists[k].ret)}); });
 
+
+['f-tracks','f-r10','f-r8','f-r7','f-r5'].forEach(id=>$(id).addEventListener('input',updateRatingUI));
+$('addArtBtn').addEventListener('click',async()=>{
+  const name=$('a-name').value.trim(), root=$('a-root').value.trim()||'Sin clasificar', msg=$('addArtMsg');
+  if(!name){ msg.textContent='Escribe el nombre del artista.'; $('a-name').focus(); return; }
+  const key=name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'') || ('a'+Date.now().toString(36));
+  if(allArtists().some(a=>a.key===key)){ msg.textContent='Ese artista ya está en la lista.'; return; }
+  const tags=$('a-tags').value.split('/').map(s=>s.trim()).filter(Boolean);
+  const artist={key,name,root,tags};
+  await put('customArtists/'+key, artist, key, 'customArtists');
+  buildRoot(); renderAll();
+  ['a-name','a-root','a-tags'].forEach(i=>$(i).value='');
+  msg.textContent=`"${name}" agregado al sorteo.`;
+});
+
 /* ---------- exportar ---------- */
 let dl=null;
 function plainDownload(name,text){
@@ -419,8 +503,8 @@ $('exportBtn').addEventListener('click',async()=>{
   const es=Object.values(S.entries), msg=$('exportMsg');
   if(!es.length){ msg.textContent='Aún no hay entradas que exportar.'; return; }
   es.sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.ts||0)-(b.ts||0));
-  const head=['Fecha','Artista','Álbum','Género','Subgéneros','Canción favorita','Qué aprendí o me sorprendió','Me llevó a escuchar a'];
-  const lines=[head, ...es.map(e=>[e.date,e.artist,e.album,e.root?rootLabel(e.root):'',e.tags,e.fav,e.notes,e.next])].map(r=>r.map(csvCell).join(','));
+  const head=['Fecha','Artista','Álbum','Calificación','Total canciones','Peso 10','Peso 8','Peso 7','Peso 5','Género','Subgéneros','Canción favorita','Qué aprendí o me sorprendió','Me llevó a escuchar a'];
+  const lines=[head, ...es.map(e=>[e.date,e.artist,e.album,e.rating&&e.rating.score!=null?e.rating.score:'',e.rating&&e.rating.total?e.rating.total:'',e.rating?e.rating.r10:'',e.rating?e.rating.r8:'',e.rating?e.rating.r7:'',e.rating?e.rating.r5:'',e.root?rootLabel(e.root):'',e.tags,e.fav,e.notes,e.next])].map(r=>r.map(csvCell).join(','));
   try{
     const name='diario-musical-'+today()+'.csv', data='﻿'+lines.join('\r\n');
     if(dl) await dl.save({filename:name,data});
