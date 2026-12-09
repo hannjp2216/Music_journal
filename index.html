@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ruleta Musical</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: control bar on top, three tabs (Ruleta / Diario / Artistas); the roulette is a record on the left and a big name on the right. */
+:root{
+  --paper:#F5F3F8; --card:#FFFFFF; --ink:#1A1626; --muted:#625B72; --line:#DDD8E6;
+  --accent:#C8431B; --accent-ink:#FFFFFF; --tag:#E8E3F1; --tag-ink:#3B3350; --ok:#23766B;
+  --disc1:#1A1626; --disc2:#2C2640; --sheen:rgba(255,255,255,.16);
+  --display:'Bricolage Grotesque','Arial Narrow',system-ui,sans-serif;
+  --body:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#14111C; --card:#1D1928; --ink:#EEEAF5; --muted:#A39BB4; --line:#332D44;
+  --accent:#FF8A5E; --accent-ink:#1A1626; --tag:#2B2540; --tag-ink:#D9D2EA; --ok:#5CC4B5;
+  --disc1:#0C0A11; --disc2:#1F1A2C; --sheen:rgba(255,255,255,.10); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#14111C; --card:#1D1928; --ink:#EEEAF5; --muted:#A39BB4; --line:#332D44;
+  --accent:#FF8A5E; --accent-ink:#1A1626; --tag:#2B2540; --tag-ink:#D9D2EA; --ok:#5CC4B5;
+  --disc1:#0C0A11; --disc2:#1F1A2C; --sheen:rgba(255,255,255,.10); color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font:400 15px/1.5 var(--body);
+  padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1{font:800 clamp(28px,5vw,40px)/1 var(--display);letter-spacing:-.02em;margin:0}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.top{display:flex;flex-direction:column;gap:14px}
+.brand{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.status{font:500 12px var(--mono);color:var(--muted)}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.controls label{display:flex;flex-direction:column;gap:4px;font:600 12px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);min-width:0}
+select,input[type=text],input[type=date],textarea{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0;text-transform:none;letter-spacing:0;font-weight:400;color:var(--ink)}
+textarea{resize:vertical;min-height:84px}
+.poolinfo{grid-column:1/-1;font:400 13px var(--mono);color:var(--muted)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;font:600 15px var(--body);color:var(--muted);cursor:pointer;margin-bottom:-1px}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+.stage{display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:center;padding:8px 0}
+.disc{width:clamp(110px,20vw,176px);aspect-ratio:1;border-radius:50%;position:relative;flex:none;
+  background:radial-gradient(circle,var(--paper) 0 3%,var(--accent) 3.5% 17%,transparent 17.5%),repeating-radial-gradient(circle,var(--disc1) 0 4px,var(--disc2) 4px 5px)}
+.disc::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(transparent 0 18%,var(--sheen) 25%,transparent 32% 68%,var(--sheen) 75%,transparent 82%)}
+.disc.spinning{animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.reel{min-width:0;display:flex;flex-direction:column;gap:8px}
+.kicker{font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.name{font:800 clamp(30px,6.4vw,64px)/1.02 var(--display);letter-spacing:-.025em;text-wrap:balance;overflow-wrap:anywhere;min-height:2.04em;display:flex;align-items:center}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{background:var(--tag);color:var(--tag-ink);border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:500}
+.actions{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.primary{background:var(--accent);color:var(--accent-ink);border:0;border-radius:10px;padding:12px 26px;font:700 16px var(--body);cursor:pointer}
+.primary:disabled{opacity:.55;cursor:default}
+.ghost{background:none;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;color:var(--ink)}
+.ghost:hover{border-color:var(--muted)}
+.check{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.card h2{font:700 20px var(--display);margin:0}
+.meta{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;font-size:14px;color:var(--muted)}
+.meta select{width:auto}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fields .full{grid-column:1/-1}
+.fields label{display:flex;flex-direction:column;gap:4px;font:600 12px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);min-width:0}
+.row-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.msg{font-size:14px;color:var(--ok);min-height:1.4em}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.stat b{display:block;font:800 28px/1.1 var(--display)}
+.stat span{font-size:13px;color:var(--muted)}
+.list{display:flex;flex-direction:column}
+.item{display:grid;grid-template-columns:96px 1fr auto;gap:6px 14px;padding:14px 0;border-bottom:1px solid var(--line);align-items:start}
+.item .date{font:400 13px var(--mono);color:var(--muted);padding-top:2px}
+.item .who{font:700 17px var(--display)}
+.item .alb{color:var(--muted)}
+.item .body{min-width:0;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
+.item .note{font-size:14px}
+.item .small{font-size:13px;color:var(--muted)}
+.arow{display:grid;grid-template-columns:1fr auto auto auto;gap:8px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.arow .n{min-width:0;overflow-wrap:anywhere}
+.arow .n b{font-weight:600}
+.arow.ret .n{opacity:.5;text-decoration:line-through}
+.arow select{width:auto}
+.empty{color:var(--muted);padding:28px 0}
+.toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.toolbar input[type=text]{max-width:320px}
+.cnt{font:400 12.5px var(--mono);color:var(--muted)}
+@media (max-width:620px){
+  .stage{grid-template-columns:1fr;justify-items:start}
+  .fields{grid-template-columns:1fr}
+  .item{grid-template-columns:1fr auto}.item .date{grid-column:1/-1}
+  .arow{grid-template-columns:1fr 1fr}.arow .n{grid-column:1/-1}
+  .controls{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){.disc.spinning{animation:none}}
+</style>
+
+<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><h1>Ruleta musical</h1><span class="status" id="status">Conectando…</span></div>
+    <div class="controls">
+      <label>Género del mes <select id="root"></select></label>
+      <label>Subgénero <select id="sub"></select></label>
+      <div class="poolinfo" id="poolInfo"></div>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Secciones">
+    <button role="tab" id="t-spin" aria-selected="true" data-tab="spin">Ruleta</button>
+    <button role="tab" id="t-diary" aria-selected="false" data-tab="diary">Diario</button>
+    <button role="tab" id="t-art" aria-selected="false" data-tab="art">Artistas</button>
+  </nav>
+
+  <section id="p-spin">
+    <div class="stage">
+      <div class="disc" id="disc" aria-hidden="true"></div>
+      <div class="reel">
+        <div class="kicker" id="kicker">Toca girar</div>
+        <div class="name" id="reelName" aria-live="polite">¿A quién toca hoy?</div>
+        <div class="tags" id="reelTags"></div>
+      </div>
+    </div>
+    <div class="actions" style="margin-bottom:18px">
+      <button class="primary" id="spinBtn" type="button">Girar</button>
+      <label class="check"><input type="checkbox" id="weighted" checked> Dar más peso a los que conozco menos</label>
+    </div>
+
+    <div class="card" id="picked" hidden>
+      <h2 id="pickedTitle"></h2>
+      <div class="meta">
+        <span id="pickedCount"></span>
+        <label>Lo conozco <select id="lvl"></select></label>
+        <button class="ghost" id="retireBtn" type="button">Retirar del sorteo</button>
+      </div>
+      <div class="fields">
+        <label>Álbum que escuché <input type="text" id="f-album" placeholder="Título del álbum" autocomplete="off"></label>
+        <label>Fecha <input type="date" id="f-date"></label>
+        <label class="full">Canción favorita <input type="text" id="f-fav" autocomplete="off"></label>
+        <label class="full">Qué aprendí o me sorprendió <textarea id="f-notes"></textarea></label>
+        <label class="full">Me llevó a escuchar a… <input type="text" id="f-next" autocomplete="off"></label>
+      </div>
+      <div class="row-actions">
+        <button class="primary" id="saveBtn" type="button">Guardar en el diario</button>
+        <span class="msg" id="saveMsg" role="status"></span>
+      </div>
+    </div>
+  </section>
+
+  <section id="p-diary" hidden>
+    <div class="stats">
+      <div class="stat"><b id="s-total">0</b><span>álbumes en el diario</span></div>
+      <div class="stat"><b id="s-art">0</b><span>artistas distintos</span></div>
+      <div class="stat"><b id="s-month">0</b><span id="s-monthLbl">este mes</span></div>
+    </div>
+    <div class="toolbar" style="margin:16px 0 4px">
+      <label class="check"><input type="checkbox" id="onlyGenre"> Solo el género elegido arriba</label>
+      <button class="ghost" id="exportBtn" type="button" hidden>Exportar diario (CSV)</button>
+      <span class="msg" id="exportMsg" role="status"></span>
+    </div>
+    <div class="list" id="diaryList"></div>
+  </section>
+
+  <section id="p-art" hidden>
+    <div class="toolbar">
+      <input type="text" id="q" placeholder="Buscar artista" aria-label="Buscar artista" autocomplete="off">
+      <span class="cnt" id="artCnt"></span>
+    </div>
+    <div class="list" id="artList"></div>
+  </section>
+</div>
+
+<script>
+const DATA = [["10cc","10cc","Rock","Art Rock"],["2unlimited","2 Unlimited","Electrónica","Eurodance"],["4nonblondes","4 Non Blondes","Rock","Alternative Rock"],["aaronysugrupoilusion","Aarón y su grupo ilusión","Ritmos Latinos","Grupera / Cumbia"],["abba","Abba","Pop","Europop"],["acdc","AC/DC","Rock","Hard Rock"],["aceofbase","Ace of Base","Pop","Eurodance / Europop"],["adele","Adele","Pop","Soul"],["aerosmith","Aerosmith","Rock","Hard Rock / Blues Rock"],["agreatbigworld","A great big world","Pop","Pop"],["agustinlara","Agustín Lara","Ritmos Latinos","Bolero"],["airsupply","Air Supply","Pop","Soft Rock"],["alanismorissette","Alanis Morissette","Rock","Alternative Rock"],["albertobeltran","Alberto Beltran","Ritmos Latinos","Bolero"],["albertovazquez","Alberto Vazquez","Rock","Rock and Roll"],["alejandraguzman","Alejandra Guzmán","Rock","Pop Rock"],["alejandrosanz","Alejandro Sanz","Pop","Balada"],["algreen","Al Green","R&B","Soul"],["alicecoltrane","Alice Coltrane","Jazz","Spiritual Jazz"],["aliciabridges","Alicia Bridges","Pop","Disco"],["aliciakeys","Alicia Keys","R&B","Neo Soul"],["alifarkatoure","Ali Farka Touré","Música Africana","Blues del Sahel (Malí)"],["alisonmoyet","Alison Moyet","Pop","Synthpop / Pop"],["altngun","Altın Gün","Rock","Psychedelic Rock / Anatolian Rock"],["amandamiguel","Amanda Miguel","Pop","Balada"],["ambroseakinmusire","Ambrose Akinmusire","Jazz","Contemporary Jazz / Post-Bop"],["america","America","Rock","Folk Rock"],["amywinehouse","Amy Winehouse","R&B","Soul / Retro Soul / Jazz"],["anacaram","Ana Caram","Ritmos Latinos","Bossa Nova"],["anatijoux","Ana Tijoux","Hip Hop","Hip Hop en español"],["angelicamaria","Angelica María","Rock","Rock and Roll"],["angeliquekidjo","Angélique Kidjo","Música Africana","Afropop / Afrobeat"],["anitaoday","Anita O'Day","Jazz","Vocal Jazz"],["anitaward","Anita Ward","Pop","Disco"],["annakendrick","Anna Kendrick","Pop","Pop (actriz y cantante)"],["annenmaykantereit","annenmaykantereit","Rock","Indie Rock"],["annielennox","Annie Lennox","Pop","Synthpop / Pop"],["anri","Anri","Pop","City Pop"],["antonioaguilar","Antonio Aguilar","Ranchera","Ranchera"],["antoniocarlosjobim","Antônio Carlos Jobim","Jazz","Bossa Nova"],["antoniosanchez","Antonio Sánchez","Jazz","Contemporary Jazz / Jazz Fusion"],["aphextwin","Aphex Twin","Electrónica","IDM / Electrónica experimental"],["apohikingsociety","Apo Hiking Society","Pop","OPM (Pinoy Pop)"],["aqua","Aqua","Pop","Eurodance / Europop"],["arethafranklin","Aretha Franklin","R&B","Soul"],["armandomanzanero","Armando Manzanero","Ritmos Latinos","Bolero"],["armandotrovajoli","Armando Trovajoli","Jazz","Film Score"],["artblakeythejazzmessengers","Art Blakey & The Jazz Messengers","Jazz","Hard Bop"],["astorpiazzolla","Astor Piazzolla","Tango","Tango nuevo"],["astrudgilberto","Astrud Gilberto","Jazz","Bossa Nova"],["atribecalledquest","A Tribe Called Quest","Hip Hop","Jazz Rap / Alternative Hip Hop"],["awich","Awich","Hip Hop","J-Hip Hop"],["badbadnotgood","BADBADNOTGOOD","Jazz","Jazz Fusion / Instrumental Hip Hop"],["barbara","Barbara","Chanson","Chanson"],["barbarastrozzi","Bárbara Strozzi","Música Clásica","Barroco (Italia) / Música vocal"],["barrymanilow","Barry Manilow","Pop","Soft Pop / Adult Contemporary"],["bbking","B.B. King","Blues","Electric Blues"],["beegees","BeeGees","Pop","Disco"],["beethoven","Beethoven","Música Clásica","Clasicismo / Romanticismo"],["bennygoodman","Benny Goodman","Jazz","Swing"],["benwebster","Ben Webster","Jazz","Swing"],["benymore","Beny More","Ritmos Latinos","Mambo"],["bernardherrmann","Bernard Herrmann","Música de cine","Banda sonora clásica (cine)"],["bessiesmith","Bessie Smith","Jazz","Classic Blues"],["bienvenidogranda","Bienvenido Granda","Ritmos Latinos","Bolero"],["bigbang","BIGBANG","Pop","K-Pop / K-Hip Hop"],["billieeilish","Billie Eilish","Pop","Alternative Pop / Electropop"],["billieholiday","Billie Holiday","Jazz","Vocal Jazz / Swing"],["billwithers","Bill Withers","R&B","Soul"],["billyjoel","Billy Joel","Pop","Pop Rock"],["billyocean","Billy Ocean","R&B","Soul"],["bingcrosby","Bing Crosby","Pop","Traditional Pop / Crooner"],["bini","BINI","Pop","P-Pop"],["birelilagrene","Biréli Lagrène","Jazz","Jazz Manouche / Jazz Fusion"],["blackcoffee","Black Coffee","Electrónica","Afro House"],["blacksabbath","Black Sabbath","Rock","Heavy Metal"],["blondie","Blondie","Rock","New Wave"],["blossomdearie","Blossom Dearie","Jazz","Vocal Jazz"],["boa","BoA","Pop","K-Pop / J-Pop"],["bobbycaldwell","Bobby Caldwell","Pop","Blue-Eyed Soul"],["bobbymcferrin","Bobby McFerrin","Jazz","Vocal Jazz / A Cappella"],["bobdylan","Bob Dylan","Folk","Folk Rock"],["bobmarley","Bob Marley","Reggae","Roots Reggae"],["boniver","Bon Iver","Folk","Indie Folk"],["bonjovi","Bon Jovi","Rock","Arena Rock"],["bonniem","Bonnie M","Pop","Disco"],["bonnietyler","Bonnie Tyler","Rock","Pop Rock"],["borisvian","Boris Vian","Chanson","Chanson / Jazz"],["bread","Bread","Pop","Soft Rock"],["brianeno","Brian Eno","Electrónica","Ambient / Art Rock"],["britneyspears","Britney Spears","Pop","Dance Pop"],["bronco","Bronco","Ritmos Latinos","Grupera"],["brucedickinson","Bruce Dickinson","Rock","Heavy Metal"],["brunomars","Bruno Mars","Pop","Pop / Funk / R&B"],["bts","BTS","Pop","K-Pop"],["buenavistasocialclub","Buena Vista Social Club","Ritmos Latinos","Son cubano"],["cadetesdelinares","Cadetes de Linares","Norteña","Norteña"],["caetanoveloso","Caetano Veloso","Música Brasileña","Tropicália / MPB"],["cafetacuba","Café Tacuba","Rock","Rock en Español"],["caifanes","Caifanes","Rock","Rock en Español"],["caltjader","Cal Tjader","Jazz","Latin Jazz"],["camarondelaisla","Camarón de la Isla","Flamenco","Flamenco / Nuevo Flamenco"],["camila","Camila","Pop","Balada"],["camilo","Camilo","Ritmos Latinos","Latin Pop"],["camilosesto","Camilo Sesto","Pop","Balada"],["candydulfer","Candy Dulfer","Jazz","Smooth Jazz / Funk"],["canserbero","Canserbero","Hip Hop","Hip Hop en español"],["capitalcities","Capital Cities","Pop","Indie Pop / Synthpop"],["carloschavez","Carlos Chávez","Música Clásica","Nacionalismo mexicano / Modernismo"],["carlosgardel","Carlos Gardel","Tango","Tango clásico"],["carlossantana","Carlos Santana","Rock","Latin Rock"],["carlysimon","Carly Simon","Pop","Soft Rock / Singer-Songwriter"],["carmenmcrae","Carmen McRae","Jazz","Vocal Jazz"],["caroleking","Carole King","Pop","Soft Pop"],["cartola","Cartola","Música Brasileña","Samba"],["cascada","Cascada","Electrónica","Eurodance / Dance Pop"],["casiopea","Casiopea","Jazz","Jazz Fusion"],["cecilechaminade","Cécile Chaminade","Música Clásica","Romanticismo tardío"],["ceciliabartoli","Cecilia Bartoli","Música Clásica","Ópera"],["celiacruz","Celia Cruz","Ritmos Latinos","Salsa / Guaracha / Son"],["celinedion","Celine Dion","Pop","Balada"],["celiogonzalez","Celio Gonzalez","Ritmos Latinos","Bolero"],["celsopina","Celso Piña","Ritmos Latinos","Cumbia"],["cesarcosta","Cesar Costa","Rock","Rock and Roll"],["charlesaznavour","Charles Aznavour","Chanson","Chanson française"],["charlesmingus","Charles Mingus","Jazz","Post-Bop"],["charlestrenet","Charles Trenet","Chanson","Chanson / Swing"],["charlieparker","Charlie Parker","Jazz","Bebop"],["charlygarcia","Charly García","Rock","Rock en Español / Pop Rock"],["charroavitia","Charro Avitia","Ranchera","Ranchera"],["chavelavargas","Chavela Vargas","Ranchera","Ranchera / Bolero"],["cher","Cher","Pop","Pop / Dance Pop"],["cheryllynn","Cheryl Lynn","Pop","Disco"],["chetbaker","Chet Baker","Jazz","Cool Jazz / Vocal Jazz"],["chic","Chic","R&B","Disco / Funk"],["chicago","Chicago","Rock","Soft Rock"],["chicoche","Chico Che","Ritmos Latinos","Cumbia"],["chicowithhoneyworks","CHiCO with HoneyWorks","Pop","J-Pop"],["chopin","Chopin","Música Clásica","Romanticismo"],["chrisbotti","Chris Botti","Jazz","Smooth Jazz"],["christiancastro","Christian Castro","Pop","Balada"],["christianmcbride","Christian McBride","Jazz","Contemporary Jazz / Post-Bop"],["christinaaguilera","Christina Aguilera","Pop","Dance Pop"],["chuckberry","Chuck Berry","Rock","Rock and Roll"],["claraschumann","Clara Schumann","Música Clásica","Romanticismo"],["claudedebussy","Claude Debussy","Música Clásica","Impresionismo"],["codilee","Codi . Lee","No lo sé","No lo sé"],["cody","Cody","Pop","Pop"],["coldplay","Coldplay","Rock","Alternative Rock"],["colterwall","Colter Wall","Country","Country tradicional / Outlaw Country"],["compaysegundo","Compay Segundo","Ritmos Latinos","Son cubano"],["cornelioreina","Cornelio Reina","Norteña","Norteña"],["corona","Corona","Pop","Eurodance"],["corywong","Cory Wong","R&B","Funk"],["countbasie","Count Basie","Jazz","Big Band / Swing"],["creedence","Creedence","Rock","Roots Rock"],["creepynuts","Creepy nuts","Hip Hop","J-Hip Hop"],["cricri","Cri-cri","Folk","Canción infantil mexicana"],["cucosanchez","Cuco Sanchez","Ranchera","Ranchera"],["curtismayfield","Curtis Mayfield","R&B","Soul / Funk"],["cuttingcrew","Cutting Crew","Rock","Pop Rock"],["cyndilauper","Cyndi Lauper","Pop","Pop"],["cyrilleaimee","Cyrille Aimée","Jazz","Vocal Jazz / Jazz Manouche"],["daftpunk","Daft Punk","Electrónica","French House / Electro"],["danielsantos","Daniel Santos","Ritmos Latinos","Bolero"],["dannydaniel","Danny Daniel","Pop","Balada"],["darylhalljohnoates","Daryl Hall & John Oates","Pop","Blue-Eyed Soul"],["davebrubeck","Dave Brubeck","Jazz","Cool Jazz"],["davidbowie","David Bowie","Rock","Glam Rock"],["delasoul","De La Soul","Hip Hop","Alternative Hip Hop / Jazz Rap"],["delfinamancera","Delfina Mancera","Música Clásica","Siglo XIX mexicano / Música sacra"],["demisroussos","Demis Roussos","Pop","Pop"],["denicewilliams","Denice Williams","R&B","Soul"],["deodato","Deodato","Jazz","Jazz Fusion"],["depechemode","Depeche Mode","Pop","Synthpop / New Wave"],["devendrabanhart","Devendra Banhart","Folk","Freak Folk"],["dianaross","Diana Ross","R&B","Soul"],["dido","Dido","Pop","Pop"],["diegoverdaguer","Diego Verdaguer","Pop","Balada"],["dinahwashington","Dinah Washington","Jazz","Vocal Jazz / R&B"],["dionnewarwick","Dionne Warwick","R&B","Pop / Soul"],["djangoreinhardt","Django Reinhardt","Jazz","Gypsy Jazz"],["djavan","Djavan","Ritmos Latinos","MPB"],["djmaphorisa","DJ Maphorisa","Electrónica","Amapiano"],["dollyparton","Dolly Parton","Country","Country Pop"],["domenicomodugno","Domenico Modugno","Pop","Canzone italiana"],["donmclean","Don McLean","Folk","Folk Rock"],["donnasummer","Donna Summer","Pop","Disco"],["donnyhathaway","Donny Hathaway","R&B","Soul"],["donovan","Donovan","Folk","Psychedelic Folk"],["dorisday","Doris Day","Pop","Traditional Pop"],["dorothyashby","Dorothy Ashby","Jazz","Jazz (arpa) / Soul Jazz"],["dprlive","DPR LIVE","Hip Hop","K-Hip Hop / K-R&B"],["dralban","Dr Alban","Electrónica","Eurodance"],["drunkentigertigerjk","Drunken Tiger / Tiger JK","Hip Hop","K-Hip Hop"],["dualipa","Dua Lipa","Pop","Dance Pop / Disco Pop"],["dukeellington","Duke Ellington","Jazz","Big Band / Swing"],["dulce","Dulce","Pop","Balada"],["duncandhu","Duncan Dhu","Rock","Pop Rock"],["duranduran","Duran Duran","Pop","New Wave / Synthpop"],["dustyspringfield","Dusty Springfield","R&B","Blue-Eyed Soul / Pop"],["earthwindandfire","Earth Wind and Fire","R&B","Funk"],["eddiepalmieri","Eddie Palmieri","Ritmos Latinos","Salsa / Latin Jazz"],["eddiesantiago","Eddie Santiago","Ritmos Latinos","Salsa"],["edithpiaf","Edith Piaf","Chanson","Chanson Française"],["edsheeran","Ed Sheeran","Pop","Pop / Folk Pop"],["edwinhawkinssingers","Edwin Hawkins Singers","Gospel","Contemporary Gospel"],["eiffel65","Eiffel 65","Electrónica","Eurodance"],["elefante","Elefante","Rock","Rock en Español / Pop Rock"],["elgrancombodepuertorico","El gran combo de puerto rico","Ritmos Latinos","Salsa"],["elharagan","El haragán","Rock","Rock Urbano"],["elianeelias","Eliane Elias","Jazz","Bossa Nova / Latin Jazz"],["elisabethjacquetdelaguerre","Élisabeth Jacquet de La Guerre","Música Clásica","Barroco (Francia)"],["elisregina","Elis Regina","Música Brasileña","MPB / Bossa Nova"],["ellafitzgerald","Ella Fitzgerald","Jazz","Vocal Jazz"],["elleking","Elle King","Rock","Country Rock / Rock"],["elliottsmith","Elliott Smith","Rock","Indie Folk / Singer-Songwriter"],["elpiporro","El piporro","Ranchera","Ranchera"],["eltonjohn","Elton John","Pop","Pop Rock"],["eltri","El tri","Rock","Rock Urbano"],["elvispresley","Elvis Presley","Rock","Rock and Roll"],["emmanissen","Emma Nissen","No lo sé","No lo sé"],["emmanuel","Emmanuel","Pop","Balada"],["emmylouharris","Emmylou Harris","Country","Country Folk / Americana"],["enanitosverdes","Enanitos verdes","Rock","Rock en Español"],["enriquebunbury","Enrique Bunbury","Rock","Rock en Español"],["enriqueguzman","Enrique Guzmán","Rock","Rock and Roll"],["enriqueiglesias","Enrique Iglesias","Pop","Latin Pop"],["epikhigh","Epik High","Hip Hop","K-Hip Hop"],["ericchou","Eric Chou","Pop","Mandopop / Balada"],["eriksatie","Erik Satie","Música Clásica","Impresionismo"],["erosramazzotti","Eros Ramazzotti","Pop","Pop Rock"],["erykahbadu","Erykah Badu","R&B","Neo Soul"],["esperanzaspalding","Esperanza Spalding","Jazz","Contemporary Jazz / Vocal Jazz"],["ettajames","Etta James","R&B","Soul"],["eugeniotoussaint","Eugenio Toussaint","Jazz","Jazz mexicano / Latin Jazz"],["europa","Europa","Rock","Hard Rock"],["ezmil","Ez Mil","Hip Hop","Pinoy Hip Hop / Rap filipino"],["fayewong","Faye Wong","Pop","Mandopop / Cantopop / Dream Pop"],["felakuti","Fela Kuti","Música Africana","Afrobeat"],["fernandovalades","Fernando Valadés","Pop","Bolero"],["firstaidkit","First Aid Kit","Folk","Indie Folk / Country Folk"],["flans","Flans","Pop","Latin Pop"],["fleetwoodmac","Fleetwood Mac","Rock","Soft Rock / Pop Rock"],["florsilvestre","Flor Silvestre","Ranchera","Ranchera"],["fontellabass","Fontella Bass","R&B","Soul"],["foreigner","Foreigner","Rock","Arena Rock"],["francegall","France Gall","Pop","Yé-yé"],["francism","Francis M.","Hip Hop","Pinoy Hip Hop / Rap filipino"],["francodevita","Franco de Vita","Pop","Balada"],["francoisehardy","Françoise Hardy","Pop","Yé-yé / Chanson"],["frankieknuckles","Frankie Knuckles","Electrónica","House"],["frankielymon","Frankie Lymon","R&B","Doo-Wop"],["frankievalli","Frankie Valli","Pop","Pop / Blue-Eyed Soul"],["franksinatra","Frank Sinatra","Pop","Traditional Pop"],["freddiehubbard","Freddie Hubbard","Jazz","Hard Bop / Post-Bop"],["fresasconcrema","Fresas con crema","Pop","Latin Pop"],["frisk","Frisk","No lo sé","No lo sé"],["fujiikaze","Fujii Kaze","Pop","J-Pop"],["galcosta","Gal Costa","Música Brasileña","MPB / Tropicália"],["galileogalilei","Galileo Galilei","Rock","J-Rock"],["galygaleano","Galy Galeano","Ritmos Latinos","Salsa"],["georgebenson","George Benson","Jazz","Smooth Jazz"],["georgeharrison","George Harrison","Rock","Pop Rock"],["georgesbrassens","Georges Brassens","Chanson","Chanson française"],["gilbertogil","Gilberto Gil","Música Brasileña","Tropicália / MPB"],["gilbertosullivan","Gilbert O'Sullivan","Pop","Soft Pop"],["giorgiomoroder","Giorgio Moroder","Electrónica","Disco / Italo Disco / Synthpop"],["gipsykings","Gipsy Kings","Pop","Flamenco Pop"],["girlsgeneration","Girls' Generation","Pop","K-Pop"],["git","Git","Rock","Rock en Español"],["glennmiller","Glenn Miller","Jazz","Big Band / Swing"],["gloc9","Gloc-9","Hip Hop","Pinoy Hip Hop / Rap filipino"],["gloriaestefan","Gloria Estefan","Ritmos Latinos","Latin Pop"],["gloriaestefanmiamisoundmachine","Gloria Estefan & Miami Sound Machine","Ritmos Latinos","Latin Pop / Pop"],["gloriagaynor","Gloria Gaynor","Pop","Disco"],["gloriatrevi","Gloria Trevi","Pop","Latin Pop"],["gorillaz","Gorillaz","Pop","Alternative Pop"],["grandmasterflashthefuriousfive","Grandmaster Flash & The Furious Five","Hip Hop","Old School Hip Hop"],["grantgreen","Grant Green","Jazz","Hard Bop"],["gregoryabbott","Gregory Abbott","R&B","Soul"],["groverwashingtonjr","Grover Washington Jr.","Jazz","Smooth Jazz / Soul Jazz"],["grupodsantos","Grupo D Santos","Ritmos Latinos","Cumbia"],["grupoyndio","Grupo Yndio","Pop","Balada"],["guadalupeolmedo","Guadalupe Olmedo","Música Clásica","Siglo XIX mexicano (piano y cámara) / Clasicismo-Romanticismo"],["gunsnroses","Guns N' Roses","Rock","Hard Rock"],["hankwilliams","Hank Williams","Country","Honky Tonk / Country clásico"],["hanselyraul","Hansel y Raul","Ritmos Latinos","Salsa"],["hanszimmer","Hans Zimmer","Música de cine","Banda sonora (cine)"],["haruomihosono","Haruomi Hosono","Pop","Technopop / Ambient / City Pop"],["heart","Heart","Rock","Hard Rock / Arena Rock"],["hectorlavoe","Héctor Lavoe","Ritmos Latinos","Salsa"],["herbiehancock","Herbie Hancock","Jazz","Jazz Fusion / Post-Bop / Funk"],["hikaruutada","Hikaru Utada","Pop","J-Pop / R&B"],["himikokikuchi","Himiko Kikuchi","Jazz","Jazz Fusion"],["hiromiuehara","Hiromi Uehara","Jazz","Jazz Fusion / Contemporary Jazz"],["hombresg","Hombres G","Rock","Pop Rock"],["horacesilver","Horace Silver","Jazz","Hard Bop"],["hughmasekela","Hugh Masekela","Jazz","Jazz sudafricano"],["iconapop","Icona Pop","Pop","Electropop"],["ilvolo","Il Volo","Pop","Pop lírico / Popera"],["imaginedragons","Imagine Dragons","Rock","Pop Rock / Alternative Rock"],["incognito","Incognito","Jazz","Acid Jazz / Jazz Funk"],["inxs","INXS","Rock","New Wave"],["iraidanoriega","Iraida Noriega","Jazz","Jazz mexicano / Vocal Jazz"],["isabelpantoja","Isabel Pantoja","Pop","Copla"],["jacksonwang","Jackson Wang","Pop","Mandopop / Hip Hop / Pop"],["jacopastorius","Jaco Pastorius","Jazz","Jazz Fusion"],["jacquesbrel","Jacques Brel","Chanson","Chanson"],["jacquesdutronc","Jacques Dutronc","Pop","Chanson / Yé-yé / Pop Rock"],["jamesbrown","James Brown","R&B","Funk / Soul"],["jamiroquai","Jamiroquai","Jazz","Acid Jazz / Funk"],["janetjackson","Janet Jackson","R&B","Pop / Contemporary R&B"],["janisjoplin","Janis Joplin","Rock","Blues Rock"],["japan","Japan","Rock","New Wave / Synthpop"],["javierbatiz","Javier Bátiz","Rock","Blues Rock / Rock and Roll"],["javiersolis","Javier Solís","Ranchera","Bolero Ranchero"],["jaychou","Jay Chou","Pop","Mandopop / R&B"],["jaypark","Jay Park","R&B","K-R&B / K-Hip Hop"],["jazzatlincolncenterorchestra","Jazz at Lincoln Center Orchestra","Jazz","Big Band / Jazz tradicional"],["jeanmicheljarre","Jean-Michel Jarre","Electrónica","Electrónica / Synth"],["jeffersonairplane","Jefferson Airplane","Rock","Psychedelic Rock"],["jellyrollmorton","Jelly Roll Morton","Jazz","Early Jazz / Ragtime"],["jenniferhudson","Jennifer Hudson","R&B","Soul"],["jessieware","Jessie Ware","Pop","Dance Pop / Disco / Synthpop"],["jessieyjoy","Jessie y Joy","Pop","Balada"],["jimihendrix","Jimi Hendrix","Rock","Psychedelic Rock / Blues Rock"],["jimmycliff","Jimmy Cliff","Reggae","Reggae"],["jimmyfontana","Jimmy Fontana","Pop","Pop"],["joanbaez","Joan Baez","Folk","Folk"],["joansebastian","Joan Sebastian","Ritmos Latinos","Grupera"],["joaogilberto","Joao Gilberto","Ritmos Latinos","Bossa Nova"],["joaquinsabina","Joaquin Sabina","Pop","Cantautor"],["joearroyo","Joe Arroyo","Ritmos Latinos","Salsa"],["johncoltrane","John Coltrane","Jazz","Hard Bop"],["johndenver","John Denver","Folk","Country Folk"],["johnlennon","John Lennon","Rock","Pop Rock"],["johnnycash","Johnny Cash","Country","Country / Rockabilly"],["johnnycolon","Johnny Colon","Ritmos Latinos","Boogaloo"],["johnnylaboriel","Johnny Laboriel","Rock","Rock and Roll"],["johnnypacheco","Johnny Pacheco","Ritmos Latinos","Salsa"],["jonimitchell","Joni Mitchell","Folk","Folk / Singer-Songwriter / Folk Jazz"],["jorgebenjor","Jorge Ben Jor","Ritmos Latinos","Samba"],["jorgenegrete","Jorge Negrete","Ranchera","Ranchera"],["joschostephan","Joscho Stephan","Jazz","Jazz Manouche"],["josealfredojimenez","Jose Alfredo Jiménez","Ranchera","Ranchera"],["josegonzalez","José González","Folk","Indie Folk"],["josejose","José José","Pop","Balada"],["joseluisperales","Jose Luis Perales","Pop","Balada"],["joseluisrodriguez","Jose Luis Rodríguez","Ritmos Latinos","Balada / Pop Latino"],["josemarianoelizaga","José Mariano Elízaga","Música Clásica","Clasicismo mexicano (influencia de Haydn)"],["josepablomoncayo","José Pablo Moncayo","Música Clásica","Nacionalismo mexicano"],["journey","Journey","Rock","Arena Rock"],["joydivision","Joy Division","Rock","Post-Punk"],["jsbach","J. S. Bach","Música Clásica","Barroco"],["juangabriel","Juan Gabriel","Pop","Balada"],["juliettegreco","Juliette Gréco","Chanson","Chanson existencialista"],["juliojaramillo","Julio Jaramillo","Ritmos Latinos","Bolero"],["junkoohashi","Junko Ohashi","Pop","City Pop"],["kabzadesmall","Kabza De Small","Electrónica","Amapiano"],["kamasiwashington","Kamasi Washington","Jazz","Spiritual Jazz / Contemporary Jazz"],["kansas","Kansas","Rock","Prog Rock"],["kaseo","Kase.O","Hip Hop","Hip Hop en español"],["katebush","Kate Bush","Pop","Art Pop / Art Rock"],["katyperry","Katy Perry","Pop","Dance Pop"],["kazumiwatanabe","Kazumi Watanabe","Jazz","Jazz Fusion"],["kendricklamar","Kendrick Lamar","Hip Hop","West Coast Hip Hop / Conscious Hip Hop"],["kennyburrel","Kenny Burrel","Jazz","Hard Bop"],["kennyrogers","Kenny Rogers","Country","Country Pop"],["ketama","Ketama","Flamenco","Nuevo Flamenco"],["kimcarnes","Kim Carnes","Pop","Pop Rock"],["kimikokasai","Kimiko Kasai","Jazz","Vocal Jazz"],["kimwilde","Kim Wilde","Pop","New Wave / Synthpop"],["kinggiddra","King Giddra","Hip Hop","J-Hip Hop"],["kirkfranklin","Kirk Franklin","Gospel","Contemporary Gospel / Urban Gospel"],["kiss","Kiss","Rock","Hard Rock"],["koolthegang","Kool & The Gang","R&B","Funk"],["kraftwerk","Kraftwerk","Electrónica","Electronic / Synthpop"],["krzysztofkomeda","Krzysztof Komeda","Jazz","Jazz polaco / Post-Bop / Banda sonora"],["kylieminogue","Kylie Minogue","Pop","Dance Pop"],["kyusakamoto","Kyu Sakamoto","Pop","Kayōkyoku / Pop japonés clásico"],["ladygaga","Lady Gaga","Pop","Dance Pop"],["lafemme","La Femme","Rock","Psych Rock / New Wave (francés)"],["laley","La ley","Rock","Rock en Español"],["lanadelrey","Lana del Rey","Pop","Alternative Pop / Baroque Pop"],["laorejadevangogh","La Oreja de Van Gogh","Pop","Pop Rock"],["larafabian","Lara Fabian","Pop","Balada"],["laroux","La Roux","Pop","Synthpop / Electropop"],["lasonoracarruseles","La sonora carruseles","Ritmos Latinos","Salsa"],["lasonoradinamita","La sonora dinamita","Ritmos Latinos","Cumbia"],["lasonoramatancera","La sonora Matancera","Ritmos Latinos","Son Cubano"],["lasonorasantanera","La sonora santanera","Ritmos Latinos","Cumbia / Música tropical"],["launion","La unión","Rock","Pop Rock / New Wave (en español)"],["laurabranigan","Laura Branigan","Pop","Pop / Dance Pop"],["laurapausini","Laura Pausini","Pop","Balada"],["laurynhill","Lauryn Hill","Hip Hop","Neo Soul / Hip Hop"],["ledzeppelin","Led Zeppelin","Rock","Hard Rock / Blues Rock"],["lenelovich","Lene Lovich","Rock","New Wave"],["leodan","Leo Dan","Pop","Balada"],["leonardcohen","Leonard Cohen","Folk","Folk / Singer-Songwriter"],["leonardofavio","Leonardo Favio","Pop","Balada"],["lessinners","Les sinners","Rock","Garage Rock"],["lilhardinarmstrong","Lil Hardin Armstrong","Jazz","Early Jazz / Dixieland"],["lindaronstadt","Linda Ronstadt","Rock","Country Rock / Soft Rock"],["lionelrichie","Lionel Richie","R&B","Soul"],["liszt","Liszt","Música Clásica","Romanticismo"],["littlejoy","Little Joy","Rock","Indie Rock"],["littlesimz","Little Simz","Hip Hop","UK Hip Hop"],["lolabeltran","Lola Beltran","Ranchera","Ranchera"],["lorde","Lorde","Pop","Art Pop / Electropop"],["lorenzodemonteclaro","Lorenzo de Monte Claro","Norteña","Norteña"],["lorenzosantamaria","Lorenzo Santamaria","Pop","Balada"],["losacosta","Los Acosta","Ritmos Latinos","Grupera"],["losangelesazules","Los Angeles Azules","Ritmos Latinos","Cumbia"],["losangelesdecharlie","Los angeles de Charlie","Ritmos Latinos","Música tropical / Grupera"],["losangelesnegros","Los Angeles Negros","Pop","Balada"],["losapson","Los Apson","Rock","Rock and Roll"],["losaskis","Los Askis","No lo sé","No lo sé"],["losbabys","Los Babys","Pop","Balada"],["losbelmont","Los Belmont","No lo sé","No lo sé"],["losbukis","Los Bukis","Ritmos Latinos","Grupera"],["losbunkers","Los Bunkers","Rock","Rock en Español"],["losdandys","Los Dandys","Ritmos Latinos","Bolero"],["loshermanoscarreon","Los hermanos Carreón","Rock","Rock and Roll"],["loshooligans","Los Hooligans","Rock","Rock and Roll"],["losjaivas","Los Jaivas","Rock","Rock Andino / Rock Progresivo"],["losllayras","Los Llayras","No lo sé","No lo sé"],["lospanchos","Los panchos","Ritmos Latinos","Bolero"],["losprisioneros","Los prisioneros","Rock","Rock en Español"],["losrogers","Los Rogers","Rock","Rock and Roll"],["lossolitarios","Los Solitarios","Pop","Balada"],["lotayu","Lo Ta-yu","Pop","Mandopop / Folk Rock"],["louisarmstrong","Louis Armstrong","Jazz","Dixieland"],["lourawls","Lou Rawls","R&B","Soul"],["luchavilla","Lucha Villa","Ranchera","Ranchera"],["lucianopavarotti","Luciano Pavarotti","Música Clásica","Ópera"],["luciobattisti","Lucio Battisti","Pop","Canzone italiana / Pop Rock"],["luisaguilar","Luis Aguilar","Ranchera","Ranchera"],["luismiguel","Luis Miguel","Pop","Balada"],["lupitadalessio","Lupita D'Alessio","Pop","Balada"],["lynseydepaul","Lynsey de Paul","Pop","Pop / Singer-Songwriter"],["lynyrdskynyrd","Lynyrd Skynyrd","Rock","Southern Rock"],["m83","M83","Electrónica","Synthpop / Shoegaze"],["macdemarco","Mac DeMarco","Rock","Indie Rock / Jangle Pop"],["macross8299","Macross 82-99","Electrónica","Future Funk / Vaporwave"],["madonna","Madonna","Pop","Dance Pop"],["maeloruiz","Maelo Ruiz","Ritmos Latinos","Salsa"],["magodeoz","Mägo de OZ","Rock","Folk Metal"],["magosherrera","Magos Herrera","Jazz","Jazz latinoamericano / Vocal Jazz"],["mahaliajackson","Mahalia Jackson","Gospel","Gospel"],["maiyamane","Mai Yamane","Pop","City Pop"],["makotomatsushita","Makoto Matsushita","Pop","City Pop"],["malditavecindad","Maldita Vecindad","Rock","Ska"],["manolomunoz","Manolo Muñoz","Rock","Rock and Roll"],["manolootero","Manolo Otero","Pop","Balada"],["manudibango","Manu Dibango","Música Africana","Afro-funk / Soul / Jazz (Makossa)"],["manuelmponce","Manuel M Ponce","Música Clásica","Nacionalismo"],["marasuimada","Marasu Imada","No lo sé","No lo sé"],["mariabethania","Maria Bethânia","Música Brasileña","MPB"],["mariobauzamachito","Mario Bauzá & Machito","Jazz","Latin Jazz / Afro-Cuban Jazz"],["marisela","Marisela","Pop","Balada"],["mariyatakeuchi","Mariya Takeuchi","Pop","City Pop"],["markturner","Mark Turner","Jazz","Post-Bop / Contemporary Jazz"],["marlenashaw","Marlena Shaw","R&B","Soul"],["marvingaye","Marvin Gaye","R&B","Soul"],["maryhopkin","Mary Hopkin","Folk","Folk Pop"],["marylouwilliams","Mary Lou Williams","Jazz","Swing / Bebop"],["masayoshitakanaka","Masayoshi Takanaka","Jazz","Jazz Fusion"],["massiveattack","Massive Attack","Electrónica","Trip Hop"],["mavisstaples","Mavis Staples","Gospel","Gospel / Soul"],["maxsteiner","Max Steiner","Música de cine","Banda sonora clásica (cine)"],["mayerhawthorne","Mayer Hawthorne","R&B","Retro Soul / Blue-Eyed Soul"],["mazzystar","Mazzy Star","Rock","Dream Pop / Alternative Rock"],["mcfaddenwhitehead","McFadden & Whitehead","R&B","Disco"],["mecano","Mecano","Pop","Synthpop"],["melaniethornton","Melanie Thornton","Electrónica","Eurodance"],["melbonis","Mel Bonis","Música Clásica","Romanticismo tardío"],["mercedessosa","Mercedes Sosa","Folk","Nueva Canción / Folklore argentino"],["merrileerush","Merrilee Rush","Pop","Pop / Blue-Eyed Soul"],["metallica","Metallica","Rock","Thrash Metal / Heavy Metal"],["mfdoom","MF DOOM","Hip Hop","Underground Hip Hop"],["mflo","m-flo","Hip Hop","J-Pop / J-Hip Hop"],["michaelbuble","Michael Bublé","Pop","Traditional Pop / Vocal Jazz"],["michaeljackson","Michael Jackson","Pop","Dance Pop"],["michaelsembello","Michael Sembello","Pop","Synthpop"],["michelcamilo","Michel Camilo","Jazz","Latin Jazz"],["michelpolnareff","Michel Polnareff","Pop","Chanson / Pop"],["miguelacevesmejia","Miguel Aceves Mejía","Ranchera","Ranchera"],["miguelgallardo","Miguel Gallardo","No lo sé","No lo sé"],["miguelmateos","Miguel Mateos","Rock","Rock en Español"],["mikelerentxun","Mikel Erentxun","Rock","Pop Rock"],["mikimatsubara","Miki Matsubara","Pop","City Pop"],["milesdavis","Miles Davis","Jazz","Cool Jazz"],["mileycyrus","Miley Cyrus","Pop","Pop / Pop Rock"],["mina","Mina","Pop","Canzone italiana / Pop"],["minnieriperton","Minnie Riperton","R&B","Soul"],["moderntalking","Modern Talking","Pop","Synthpop"],["moonchildsanelly","Moonchild Sanelly","Pop","Amapiano"],["mozart","Mozart","Música Clásica","Clasicismo"],["muddywaters","Muddy Waters","Blues","Chicago Blues"],["namieamuro","Namie Amuro","Pop","J-Pop / R&B"],["naomiakimoto","Naomi Akimoto","Pop","City Pop"],["natalialaforcade","Natalia Laforcade","Pop","Alternative Pop"],["nataliecole","Natalie Cole","R&B","Soul / Vocal Jazz"],["natkingcole","Nat King Cole","Jazz","Vocal Jazz / Traditional Pop"],["ndeadavenport","N'Dea Davenport","R&B","Acid Jazz / Neo Soul"],["neilyoung","Neil Young","Rock","Folk Rock / Hard Rock"],["nelsonned","Nelson Ned","Pop","Balada"],["nelsonpinedo","Nelson Pinedo","Ritmos Latinos","Bolero"],["nena","NENA","Pop","Synthpop"],["newbirth","New birth","R&B","Funk"],["newjeans","NewJeans","Pop","K-Pop / Contemporary R&B"],["nickdrake","Nick Drake","Folk","Baroque Folk / Folk"],["ninapastori","Niña Pastori","Flamenco","Nuevo Flamenco"],["ninasimone","Nina Simone","Jazz","Vocal Jazz"],["nirvana","Nirvana","Rock","Grunge"],["noahkahan","Noah Kahan","Folk","Indie Folk"],["nodoubt","No doubt","Rock","Ska Punk"],["noname","Noname","Hip Hop","Jazz Rap / Conscious Hip Hop"],["nujabes","Nujabes","Hip Hop","Jazz Rap / Instrumental Hip Hop"],["oasis","Oasis","Rock","Britpop"],["olivianewtonjohn","Olivia Newton-John","Pop","Pop / Country Pop / Soft Rock"],["onerepublic","OneRepublic","Pop","Pop Rock"],["orishas","Orishas","Hip Hop","Hip Hop cubano / Latin Hip Hop"],["oscardleon","Oscar D Leon","Ritmos Latinos","Salsa"],["osmutantes","Os Mutantes","Música Brasileña","Tropicália / Psychedelic Rock"],["otisredding","Otis Redding","R&B","Soul (Southern Soul)"],["pacodelucia","Paco de Lucía","Flamenco","Flamenco"],["panteonrococo","Panteon Rococó","Rock","Ska"],["paramore","Paramore","Rock","Pop Punk / Alternative Rock"],["parliamentfunkadelic","Parliament-Funkadelic","R&B","Funk (P-Funk)"],["pastelesverdes","Pasteles Verdes","Pop","Balada"],["patricerushen","Patrice Rushen","Jazz","Jazz Fusion / Funk / R&B"],["pattilabelle","Patti LaBelle","R&B","Soul"],["paulanka","Paul Anka","Pop","Traditional Pop"],["paulinarubio","Paulina Rubio","Pop","Latin Pop"],["paulmccartney","Paul McCartney","Rock","Pop Rock"],["paulsimon","Paul Simon","Folk","Folk Rock / Pop Rock"],["paulyoung","Paul Young","Pop","Blue-Eyed Soul"],["pedroinfante","Pedro Infante","Ranchera","Ranchera"],["pedrovargas","Pedro Vargas","Ranchera","Bolero Ranchero"],["peggylee","Peggy Lee","Jazz","Vocal Jazz / Traditional Pop"],["peret","Peret","Ritmos Latinos","Rumba catalana"],["perezprado","Perez Prado","Ritmos Latinos","Mambo"],["peterpaulandmary","Peter, Paul and Mary","Folk","Folk"],["peterschilling","Peter Schilling","Pop","Synthpop"],["petertosh","Peter Tosh","Reggae","Roots Reggae"],["philcollins","Phil Collins","Pop","Pop Rock"],["phoebebridgers","Phoebe Bridgers","Rock","Indie Rock / Indie Folk"],["piero","Piero","Pop","Canción Protesta"],["pimpinela","Pimpinela","Pop","Balada"],["pinkfloyd","Pink Floyd","Rock","Prog Rock"],["pixies","Pixies","Rock","Alternative Rock / Indie Rock"],["player","Player","Rock","Soft Rock"],["preservationhalljazzband","Preservation Hall Jazz Band","Jazz","Dixieland / Traditional New Orleans Jazz"],["pretenders","Pretenders","Rock","New Wave / Rock"],["prince","Prince","Pop","Synthpop"],["publicenemy","Public Enemy","Hip Hop","Hardcore Hip Hop"],["queen","Queen","Rock","Arena Rock"],["rachelportman","Rachel Portman","Música de cine","Banda sonora (cine)"],["rachmaninoff","Rachmaninoff","Música Clásica","Romanticismo Tardío"],["radiohead","Radiohead","Rock","Art Rock"],["rafael","Rafael","Pop","Balada"],["ramones","Ramones","Rock","Punk Rock"],["ramonmarquezylos4soles","Ramón Marquez y los 4 soles","Ritmos Latinos","Mambo"],["ravel","Ravel","Música Clásica","Impresionismo"],["raycharles","Ray Charles","R&B","Soul"],["rayitocolombiano","Rayito Colombiano","Ritmos Latinos","Cumbia"],["reginevelasquez","Regine Velasquez","Pop","OPM / Pop Balada"],["rem","R.E.M","Rock","Alternative Rock"],["rhiannongiddens","Rhiannon Giddens","Folk","Americana / Old-Time"],["ricardomontaner","Ricardo Montaner","Pop","Balada"],["rickymartin","Ricky Martin","Ritmos Latinos","Latin Pop"],["rigotovar","Rigo Tovar","Ritmos Latinos","Cumbia"],["rihanna","Rihanna","Pop","Pop / R&B"],["ringostarr","Ringo Starr","Rock","Pop Rock"],["robertaflack","Roberta Flack","R&B","Soul"],["robertglasper","Robert Glasper","Jazz","Contemporary Jazz / Jazz Rap / Neo Soul"],["robertjohnson","Robert Johnson","Blues","Delta Blues"],["robertocarlos","Roberto Carlos","Ritmos Latinos","Balada / Música Brasileña (Jovem Guarda)"],["robyn","Robyn","Pop","Electropop / Dance Pop"],["rociodurcal","Rocío Dúrcal","Pop","Balada"],["rodstewart","Rod Stewart","Rock","Pop Rock"],["rolandolaserie","Rolando Laserie","Ritmos Latinos","Bolero"],["rosalia","Rosalía","Pop","Nuevo Flamenco / Pop / Reggaetón"],["rosarioflores","Rosario Flores","Pop","Pop flamenco / Latin Pop"],["roxette","Roxette","Pop","Pop Rock / Europop"],["royhargrove","Roy Hargrove","Jazz","Hard Bop / Neo Soul"],["royorbinson","Roy Orbinson","Rock","Rock and Roll"],["rubenblades","Rubén Blades","Ritmos Latinos","Salsa / Salsa consciente"],["rubyibarra","Ruby Ibarra","Hip Hop","Pinoy Hip Hop / Rap filipino"],["ryokawasaki","Ryo Kawasaki","Jazz","Jazz Fusion"],["ryuichisakamoto","Ryuichi Sakamoto","Electrónica","Música electrónica / Ambient / Banda sonora / Synthpop"],["sachadistel","Sacha Distel","Pop","Chanson / Vocal Jazz"],["sadaowatanabe","Sadao Watanabe","Jazz","Jazz Fusion / Bossa Nova"],["sade","Sade","R&B","Sophisti-Pop"],["saintsaens","Saint-Saëns","Música Clásica","Romanticismo"],["samanthasang","Samantha Sang","Pop","Soft Pop"],["samarajoy","Samara Joy","Jazz","Vocal Jazz"],["samcooke","Sam Cooke","R&B","Soul / Gospel"],["sandro","Sandro","Pop","Balada"],["sandydenny","Sandy Denny","Folk","Folk Rock (British)"],["sarahgeronimo","Sarah Geronimo","Pop","OPM / Pop"],["sarahvaughan","Sarah Vaughan","Jazz","Vocal Jazz"],["sb19","SB19","Pop","P-Pop"],["scorpions","Scorpions","Rock","Hard Rock"],["selena","Selena","Ritmos Latinos","Tejano / Latin Pop / Cumbia"],["seotaijiandboys","Seo Taiji and Boys","Pop","K-Pop (pionero) / Hip Hop"],["sergegainsbourg","Serge Gainsbourg","Chanson","Chanson / Pop / Yé-yé"],["seujorge","Seu Jorge","Música Brasileña","MPB / Samba Rock"],["sexpistols","Sex Pistols","Rock","Punk Rock"],["shakira","Shakira","Pop","Latin Pop"],["shantidope","Shanti Dope","Hip Hop","Pinoy Hip Hop / Rap filipino"],["shasha","Sha Sha","Electrónica","Amapiano / Afropop"],["shing02","Shing02","Hip Hop","J-Hip Hop"],["shirleyscott","Shirley Scott","Jazz","Soul Jazz / Hard Bop"],["shirleywalker","Shirley Walker","Música de cine","Banda sonora (cine y televisión)"],["shockingblue","Shocking Blue","Rock","Psychedelic Rock"],["sia","Sia","Pop","Pop"],["sidneybechet","Sidney Bechet","Jazz","Dixieland / Early Jazz"],["silvestrerevueltas","Silvestre Revueltas","Música Clásica","Nacionalismo / Modernismo"],["silviorodriguez","Silvio Rodríguez","Folk","Nueva Trova"],["simongarfunkel","Simon & Garfunkel","Folk","Folk Rock"],["simplyred","Simply Red","Pop","Blue-Eyed Soul / Pop Soul"],["sinbandera","Sin Bandera","Pop","Balada"],["sineadoconnor","Sinéad O'Connor","Pop","Alternative Pop"],["sisterrosettatharpe","Sister Rosetta Tharpe","Gospel","Gospel / Proto Rock and Roll"],["sistersledge","Sister Sledge","R&B","Disco / Funk"],["slythefamilystone","Sly & the Family Stone","R&B","Funk / Psychedelic Soul"],["snap","Snap!","Electrónica","Eurodance"],["snarkypuppy","Snarky Puppy","Jazz","Jazz Fusion / Funk"],["sodastereo","Soda Stereo","Rock","Rock en Español"],["sonnyrollinstrio","Sonny Rollins trio","Jazz","Hard Bop"],["spandauballet","Spandau Ballet","Pop","New Romantic"],["staceyq","Stacey Q","Pop","Synthpop / Dance Pop"],["stanbush","Stan Bush","Rock","AOR"],["stangetz","Stan Getz","Jazz","Bossa Nova"],["starship","Starship","Rock","Pop Rock"],["stephanegrappelli","Stéphane Grappelli","Jazz","Jazz Manouche / Swing"],["steviewonder","Stevie Wonder","R&B","Soul"],["stravinsky","Stravinsky","Música Clásica","Modernismo / Neoclasicismo"],["stromae","Stromae","Electrónica","Electropop / Dance"],["sydbarrett","Syd Barrett","Rock","Psychedelic Rock / Folk"],["systemofadown","System of a Down","Rock","Nu Metal"],["taekoohnuki","Taeko Ohnuki","Pop","City Pop"],["takakomamiya","Takako Mamiya","Pop","City Pop"],["talkingheads","Talking Heads","Rock","New Wave"],["tameimpala","Tame Impala","Rock","Psychedelic Rock / Neo-Psychedelia"],["taniamaria","Tania Maria","Jazz","Latin Jazz / Música Brasileña"],["tapps","Tapps","No lo sé","No lo sé"],["tatianaevamarie","Tatiana Eva-Marie","Jazz","Vocal Jazz / Jazz Manouche"],["tatsuroyamashita","Tatsuro Yamashita","Pop","City Pop"],["tchaikovsky","Tchaikovsky","Música Clásica","Romanticismo"],["tearsforfears","Tears for fears","Pop","Synthpop"],["tenyearsafter","Ten Years After","Rock","Blues Rock"],["teresateng","Teresa Teng","Pop","Mandopop / Balada"],["terrilynecarrington","Terri Lyne Carrington","Jazz","Contemporary Jazz"],["tetsuyakomuro","Tetsuya Komuro","Pop","J-Pop / Eurobeat / Música electrónica"],["thalia","Thalia","Pop","Latin Pop"],["the5thdimension","The 5th Dimension","R&B","Soul"],["theb52s","The B-52s","Rock","New Wave"],["thebangles","The Bangles","Rock","Power Pop / Pop Rock"],["thebeatles","The Beatles","Rock","Pop Rock"],["thebyrds","The Byrds","Rock","Folk Rock"],["thecarpenters","The Carpenters","Pop","Soft Pop"],["thecars","The Cars","Rock","New Wave"],["thecarterfamily","The Carter Family","Country","Country tradicional / Old-Time"],["theclash","The Clash","Rock","Punk Rock"],["thecranberries","The cranberries","Rock","Alternative Rock"],["thedoors","The Doors","Rock","Psychedelic Rock"],["theesacredsouls","Thee Sacred Souls","R&B","Soul"],["thehumanleague","The Human League","Pop","Synthpop"],["thejackson5","The Jackson 5","R&B","Motown"],["theleniousmonkquartet","Thelenious Monk Quartet","Jazz","Bebop"],["thelmahouston","Thelma Houston","R&B","Soul / Disco"],["thelumineers","The Lumineers","Folk","Indie Folk / Folk Rock"],["theohhellos","The Oh Hellos","Folk","Indie Folk"],["theoscarpetersontrio","The Oscar Peterson trio","Jazz","Swing"],["thepolice","The police","Rock","New Wave / Reggae Rock"],["therighteousbrothers","The Righteous Brothers","R&B","Blue-Eyed Soul"],["therollingstones","The Rolling Stones","Rock","Blues Rock"],["thesergiomendezband","The Sergio Mendez Band","Ritmos Latinos","Bossa Nova"],["theskatalites","The Skatalites","Ska","Ska (jamaicano original)"],["thesmashingpumpkins","The Smashing Pumpkins","Rock","Alternative Rock"],["thesmiths","The Smiths","Rock","Indie Rock"],["thespecials","The Specials","Ska","Ska / 2 Tone"],["thestaplesingers","The Staple Singers","Gospel","Gospel / Soul"],["thestrokes","The Strokes","Rock","Indie Rock"],["thetoys","The Toys","R&B","Girl Group / Pop"],["thetrammps","The Trammps","R&B","Disco / Soul"],["theverve","The Verve","Rock","Britpop"],["theweathergirls","The weather girls","Pop","Disco"],["theweeknd","The Weeknd","R&B","Contemporary R&B / Synthpop"],["thewho","The Who","Rock","Rock / Hard Rock"],["tiagoiorc","Tiago Iorc","Música Brasileña","Pop / Indie Pop (brasileño)"],["tigresdelnorte","Tigres del Norte","Norteña","Norteña"],["timbiriche","Timbiriche","Pop","Latin Pop"],["tinaturner","Tina Turner","R&B","Soul"],["tinocontreras","Tino Contreras","Jazz","Jazz mexicano / Latin Jazz"],["tintan","Tin Tan","Pop","Mambo"],["titopuente","Tito Puente","Ritmos Latinos","Latin Jazz / Mambo / Salsa"],["tomodell","Tom Odell","Pop","Piano Pop / Indie Pop"],["tomokoaran","Tomoko Aran","Pop","City Pop"],["torikelly","Tori Kelly","Pop","Pop / Contemporary R&B / Gospel"],["toshikikadomatsu","Toshiki Kadomatsu","Pop","City Pop"],["toshikoakiyoshi","Toshiko Akiyoshi","Jazz","Big Band / Bebop"],["toto","Toto","Rock","Soft Rock"],["tracychapman","Tracy Chapman","Folk","Folk Rock"],["troker","Troker","Jazz","Jazz mexicano / Fusión"],["trueno","Trueno","Hip Hop","Hip Hop en español / Trap"],["tubbyhayes","Tubby Hayes","Jazz","Hard Bop / Post-Bop (British)"],["twentyonepilots","Twenty One Pilots","Rock","Alternative / Indie Pop"],["tyla","Tyla","R&B","Amapiano / Afropop / R&B"],["u2","U2","Rock","Alternative Rock"],["unclewaffles","Uncle Waffles","Electrónica","Amapiano / Música electrónica"],["unitedfutureorganizationufo","United Future Organization (U.F.O.)","Jazz","Acid Jazz / Nu Jazz"],["urbanensemble","Urban Ensemble","Jazz","Contemporary Jazz"],["vashtibunyan","Vashti Bunyan","Folk","Freak Folk / Folk"],["vengaboys","Vengaboys","Electrónica","Eurodance"],["vicentefernandez","Vicente Fernández","Ranchera","Ranchera / Mariachi"],["vickisuerobinson","Vicki Sue Robinson","Pop","Disco"],["vicoc","Vico C","Hip Hop","Hip Hop en español / Rap latino"],["victorjara","Víctor Jara","Folk","Nueva Canción chilena"],["violetaparra","Violeta Parra","Folk","Nueva Canción chilena / Folklore chileno"],["visage","Visage","Pop","New Romantic / Synthpop"],["vivaldi","Vivaldi","Música Clásica","Barroco"],["waynegorbeaysalsapicante","Wayne Gorbea y salsa picante","Ritmos Latinos","Salsa"],["wayneshorter","Wayne Shorter","Jazz","Post-Bop / Jazz Fusion"],["whitesnake","Whitesnake","Rock","Hard Rock"],["whitneyhouston","Whitney Houston","R&B","Soul"],["wildlove","Wild Love","Rock","Indie Rock"],["williecolon","Willie Colon","Ritmos Latinos","Salsa"],["willienelson","Willie Nelson","Country","Outlaw Country"],["woodyguthrie","Woody Guthrie","Folk","American Folk"],["wutangclan","Wu-Tang Clan","Hip Hop","Hardcore Hip Hop"],["yellowmagicorchestra","Yellow Magic Orchestra","Pop","Technopop / Synthpop"],["yoonmirae","Yoon Mirae","Hip Hop","K-Hip Hop / R&B"],["yujiohno","Yuji Ohno","Jazz","Jazz Fusion"],["yukika","Yukika","Pop","City Pop / K-Pop"],["yusufcatstevens","Yusuf/Cat stevens","Folk","Country Folk"],["zacktabudlo","Zack Tabudlo","Pop","OPM / Pop"],["zaperoko","Zaperoko","Ritmos Latinos","Salsa"],["zaz","Zaz","Chanson","Jazz Manouche / Chanson"],["zerosen","Zerosen","No lo sé","No lo sé"]];
+const LEVELS = [['','Sin marcar',3],['0','Nunca lo he escuchado',4],['1','Unas canciones',3],['2','Un álbum',2],['3','Lo conozco bien',1]];
+const LW = Object.fromEntries(LEVELS.map(l=>[l[0],l[2]]));
+const ARTISTS = DATA.map(([key,name,root,sub])=>({key,name,root,tags: sub==='No lo sé'?[]:sub.split(' / ').map(s=>s.trim()).filter(Boolean)}));
+const BYKEY = Object.fromEntries(ARTISTS.map(a=>[a.key,a]));
+const rootLabel = r => r==='No lo sé' ? 'Sin clasificar' : r;
+const $ = id => document.getElementById(id);
+function h(tag, props, ...kids){
+  const e=document.createElement(tag);
+  for(const k in props||{}){const v=props[k];
+    if(k==='class') e.className=v; else if(k==='text') e.textContent=v;
+    else if(k.startsWith('on')) e.addEventListener(k.slice(2),v);
+    else if(v===true) e.setAttribute(k,''); else if(v!==false&&v!=null) e.setAttribute(k,v);}
+  for(const c of kids.flat()){ if(c==null||c===false) continue; e.append(c.nodeType?c:document.createTextNode(c)); }
+  return e;
+}
+
+/* ---------- estado y guardado ---------- */
+const S = {artists:{}, entries:{}, settings:{root:'*', sub:'*'}};
+let db=null, mode='conectando', current=null, spinning=false;
+const LS_KEY='ruleta-musical-v1';
+let readyRes; const ready = new Promise(r=>readyRes=r);
+
+function setStatus(){
+  $('status').textContent = mode==='cloud' ? 'Guardado en tu cuenta' : mode==='local' ? 'Guardado solo en este navegador' : mode==='memory' ? 'Sin guardado: se pierde al cerrar' : mode==='offline' ? 'Sin conexión con el guardado' : 'Conectando…';
+}
+function saveLocal(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){ mode='memory'; setStatus(); }
+}
+function loadLocal(){
+  try{ const raw=localStorage.getItem(LS_KEY); if(raw){ const o=JSON.parse(raw);
+    S.artists=o.artists||{}; S.entries=o.entries||{}; S.settings=Object.assign({root:'*',sub:'*'},o.settings||{}); } mode='local'; }
+  catch(e){ mode='memory'; }
+}
+async function put(path, data, key, bucket){
+  S[bucket][key]=data; renderAll();
+  await ready;
+  if(mode==='cloud'){ try{ await db.doc(path).set(data); }catch(e){ flash('No se pudo guardar. Intenta otra vez.'); } }
+  else saveLocal();
+}
+async function del(path, key, bucket){
+  delete S[bucket][key]; renderAll();
+  await ready;
+  if(mode==='cloud'){ try{ await db.doc(path).delete(); }catch(e){ flash('No se pudo borrar. Intenta otra vez.'); } }
+  else saveLocal();
+}
+function saveSettings(){ S.settings={...S.settings}; (async()=>{ await ready; if(mode==='cloud'){ try{ await db.doc('settings/main').set({root:S.settings.root,sub:S.settings.sub}); }catch(e){} } else saveLocal(); })(); }
+function saveArtist(key, patch){
+  const cur = S.artists[key]||{lvl:'',ret:false};
+  const next = {lvl:cur.lvl||'', ret:!!cur.ret, ...patch};
+  put('artists/'+key, next, key, 'artists');
+}
+function flash(t){ $('saveMsg').textContent=t; }
+
+async function init(){
+  try{ db = await window.claude?.use?.('db'); }catch(e){ db=null; }
+  if(!db){ loadLocal(); setStatus(); readyRes(); buildRoot(); renderAll(); return; }
+  mode='cloud'; setStatus();
+  let first=true; const timer=setTimeout(()=>{ if(first){ mode='offline'; setStatus(); } },10000);
+  const fail = e => { mode='offline'; setStatus(); };
+  db.collection('entries').onSnapshot(s=>{
+    if(!s.metadata.fromCache){ first=false; clearTimeout(timer); if(mode==='offline'){mode='cloud';} setStatus(); }
+    S.entries={}; s.docs.forEach(d=>{ S.entries[d.id]={...d.data(), id:d.id}; }); renderAll();
+  }, fail);
+  db.collection('artists').onSnapshot(s=>{
+    S.artists={}; s.docs.forEach(d=>{ S.artists[d.id]={...d.data()}; }); renderAll();
+  }, fail);
+  db.doc('settings/main').onSnapshot(d=>{
+    if(d.exists){ const v=d.data(); if(v.root!==S.settings.root||v.sub!==S.settings.sub){ S.settings={root:v.root||'*',sub:v.sub||'*'}; buildRoot(); renderAll(); } }
+  }, fail);
+  readyRes();
+}
+
+/* ---------- selección ---------- */
+function loggedCounts(){ const c={}; for(const e of Object.values(S.entries)) c[e.key]=(c[e.key]||0)+1; return c; }
+function inScope(a){ return (S.settings.root==='*'||a.root===S.settings.root) && (S.settings.sub==='*'||a.tags.includes(S.settings.sub)); }
+function pool(){ return ARTISTS.filter(a=>inScope(a) && !(S.artists[a.key]&&S.artists[a.key].ret)); }
+function pickWinner(list){
+  const c=loggedCounts(), w=$('weighted').checked;
+  const ws=list.map(a=> w ? (LW[(S.artists[a.key]&&S.artists[a.key].lvl)||'']||3)/(1+(c[a.key]||0)) : 1);
+  let r=Math.random()*ws.reduce((x,y)=>x+y,0);
+  for(let i=0;i<list.length;i++){ r-=ws[i]; if(r<=0) return list[i]; }
+  return list[list.length-1];
+}
+
+/* ---------- controles de género ---------- */
+function buildRoot(){
+  const counts={}; ARTISTS.forEach(a=>counts[a.root]=(counts[a.root]||0)+1);
+  const roots=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]||a.localeCompare(b,'es'));
+  const sel=$('root'); sel.replaceChildren(h('option',{value:'*',text:`Todos los géneros (${ARTISTS.length})`}),
+    ...roots.map(r=>h('option',{value:r,text:`${rootLabel(r)} (${counts[r]})`})));
+  if(S.settings.root!=='*' && !counts[S.settings.root]) S.settings.root='*';
+  sel.value=S.settings.root; buildSub();
+}
+function buildSub(){
+  const sel=$('sub'), root=S.settings.root, tc={};
+  ARTISTS.filter(a=>root==='*'||a.root===root).forEach(a=>new Set(a.tags).forEach(t=>tc[t]=(tc[t]||0)+1));
+  const tags=Object.keys(tc).sort((a,b)=>tc[b]-tc[a]||a.localeCompare(b,'es'));
+  sel.replaceChildren(h('option',{value:'*',text:'Todos los subgéneros'}), ...tags.map(t=>h('option',{value:t,text:`${t} (${tc[t]})`})));
+  if(S.settings.sub!=='*' && !tc[S.settings.sub]) S.settings.sub='*';
+  sel.value=S.settings.sub;
+}
+
+/* ---------- render ---------- */
+function monthKey(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+function monthName(){ return new Date().toLocaleDateString('es-MX',{month:'long',year:'numeric'}); }
+function today(){ const d=new Date(); return monthKey()+'-'+String(d.getDate()).padStart(2,'0'); }
+function renderInfo(){
+  const p=pool().length, total=ARTISTS.filter(inScope).length, ret=total-p;
+  const mon=Object.values(S.entries).filter(e=>(e.date||'').startsWith(monthKey()) && (S.settings.root==='*'||e.root===S.settings.root)).length;
+  $('poolInfo').textContent=`${p} artistas en el sorteo${ret?` · ${ret} retirados`:''} · ${monthName()}: ${mon} álbumes`;
+}
+function renderPicked(){
+  if(!current){ $('picked').hidden=true; return; }
+  const a=current, c=loggedCounts()[a.key]||0, st=S.artists[a.key]||{};
+  $('picked').hidden=false;
+  $('pickedTitle').textContent=a.name;
+  $('pickedCount').textContent = c===0 ? 'Aún sin álbumes en tu diario' : `${c} ${c===1?'álbum':'álbumes'} en tu diario`;
+  if($('lvl').value!==(st.lvl||'')) $('lvl').value=st.lvl||'';
+  $('retireBtn').textContent = st.ret ? 'Volver al sorteo' : 'Retirar del sorteo';
+}
+function renderDiary(){
+  let es=Object.values(S.entries);
+  const all=es.length, arts=new Set(es.map(e=>e.key)).size;
+  const mon=es.filter(e=>(e.date||'').startsWith(monthKey())).length;
+  $('s-total').textContent=all; $('s-art').textContent=arts; $('s-month').textContent=mon; $('s-monthLbl').textContent='en '+monthName();
+  if($('onlyGenre').checked) es=es.filter(e=>(S.settings.root==='*'||e.root===S.settings.root) && (S.settings.sub==='*'||(e.tags||'').split(' / ').includes(S.settings.sub)));
+  es.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0));
+  const box=$('diaryList');
+  if(!es.length){ box.replaceChildren(h('div',{class:'empty',text:all?'No hay entradas con ese filtro.':'Tu diario está vacío. Gira la ruleta, escucha un álbum y guarda aquí lo que te dejó.'})); return; }
+  box.replaceChildren(...es.map(e=>h('div',{class:'item'},
+    h('div',{class:'date',text:e.date||''}),
+    h('div',{class:'body'},
+      h('div',null,h('span',{class:'who',text:e.artist}), e.album?h('span',{class:'alb',text:' · '+e.album}):null),
+      h('div',{class:'tags'}, e.root?h('span',{class:'tag',text:rootLabel(e.root)}):null, ...(e.tags?e.tags.split(' / ').filter(Boolean).slice(0,3).map(t=>h('span',{class:'tag',text:t})):[])),
+      e.fav?h('div',{class:'small',text:'Canción favorita: '+e.fav}):null,
+      e.notes?h('div',{class:'note',text:e.notes}):null,
+      e.next?h('div',{class:'small',text:'Me llevó a: '+e.next}):null),
+    h('button',{class:'ghost','data-del':e.id,type:'button',text:'Borrar'}))));
+}
+function renderArt(){
+  const q=$('q').value.trim().toLowerCase(), c=loggedCounts();
+  let list=ARTISTS.filter(inScope);
+  const total=list.length;
+  if(q) list=list.filter(a=>a.name.toLowerCase().includes(q));
+  $('artCnt').textContent=`${list.length} de ${total}`;
+  const box=$('artList');
+  if(!list.length){ box.replaceChildren(h('div',{class:'empty',text:'Sin resultados.'})); return; }
+  box.replaceChildren(...list.map(a=>{
+    const st=S.artists[a.key]||{}, n=c[a.key]||0;
+    return h('div',{class:'arow'+(st.ret?' ret':'')},
+      h('div',{class:'n'},h('b',{text:a.name}),h('span',{class:'cnt',text:' · '+rootLabel(a.root)+(a.tags.length?' · '+a.tags.slice(0,2).join(' / '):'')})),
+      h('span',{class:'cnt',text:n?`${n} ${n===1?'álbum':'álbumes'}`:'0 álbumes'}),
+      h('select',{'data-lvl':a.key,'aria-label':'Nivel de escucha de '+a.name}, ...LEVELS.map(l=>h('option',{value:l[0],text:l[1],selected:(st.lvl||'')===l[0]}))),
+      h('button',{class:'ghost','data-ret':a.key,type:'button',text:st.ret?'Volver al sorteo':'Retirar'}));
+  }));
+}
+function renderAll(){ renderInfo(); renderPicked(); if(!$('p-diary').hidden) renderDiary(); if(!$('p-art').hidden) renderArt(); }
+
+/* ---------- ruleta ---------- */
+function show(a){
+  $('reelName').textContent=a.name;
+  $('reelTags').replaceChildren(...[rootLabel(a.root), ...a.tags.slice(0,3)].map(t=>h('span',{class:'tag',text:t})));
+}
+function resetForm(){ ['f-album','f-fav','f-notes','f-next'].forEach(i=>$(i).value=''); $('f-date').value=today(); flash(''); }
+function spin(){
+  if(spinning) return;
+  const list=pool();
+  if(!list.length){ $('kicker').textContent='Sin artistas'; $('reelName').textContent='No quedan artistas con este filtro.'; $('reelTags').replaceChildren(); return; }
+  const win=pickWinner(list);
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const finish=()=>{ current=win; show(win); $('kicker').textContent='Te toca'; $('disc').classList.remove('spinning'); spinning=false; $('spinBtn').disabled=false; $('spinBtn').textContent='Girar de nuevo'; resetForm(); renderPicked(); $('picked').scrollIntoView({block:'nearest',behavior:reduce?'auto':'smooth'}); };
+  spinning=true; $('spinBtn').disabled=true; $('picked').hidden=true; current=null; $('kicker').textContent='Girando…';
+  if(reduce||list.length===1){ finish(); return; }
+  $('disc').classList.add('spinning');
+  const steps=26; let i=0;
+  const tick=()=>{ i++;
+    if(i>=steps){ finish(); return; }
+    let a; do{ a=list[Math.floor(Math.random()*list.length)]; }while(a===win&&list.length>1&&i<steps-1);
+    $('reelName').textContent=a.name; $('reelTags').replaceChildren();
+    setTimeout(tick, 45+Math.pow(i/steps,3)*420);
+  };
+  tick();
+}
+
+/* ---------- eventos ---------- */
+$('lvl').replaceChildren(...LEVELS.map(l=>h('option',{value:l[0],text:l[1]})));
+$('f-date').value=today();
+$('spinBtn').addEventListener('click',spin);
+$('root').addEventListener('change',e=>{ S.settings.root=e.target.value; S.settings.sub='*'; buildSub(); saveSettings(); renderAll(); });
+$('sub').addEventListener('change',e=>{ S.settings.sub=e.target.value; saveSettings(); renderAll(); });
+$('lvl').addEventListener('change',e=>{ if(current) saveArtist(current.key,{lvl:e.target.value}); });
+$('retireBtn').addEventListener('click',()=>{ if(!current) return; const r=!(S.artists[current.key]&&S.artists[current.key].ret); saveArtist(current.key,{ret:r}); });
+$('saveBtn').addEventListener('click',async()=>{
+  if(!current) return;
+  const album=$('f-album').value.trim();
+  if(!album){ flash('Escribe el título del álbum.'); $('f-album').focus(); return; }
+  const id='e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const e={id,key:current.key,artist:current.name,root:current.root,tags:current.tags.join(' / '),album,date:$('f-date').value||today(),fav:$('f-fav').value.trim(),notes:$('f-notes').value.trim(),next:$('f-next').value.trim(),ts:Date.now()};
+  $('saveBtn').disabled=true;
+  await put('entries/'+id,e,id,'entries');
+  $('saveBtn').disabled=false;
+  ['f-album','f-fav','f-notes','f-next'].forEach(i=>$(i).value='');
+  flash('Guardado. Ya puedes girar otra vez.');
+});
+document.querySelector('.tabs').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-tab]'); if(!b) return;
+  document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',String(x===b)));
+  ['spin','diary','art'].forEach(t=>$('p-'+t).hidden=(t!==b.dataset.tab));
+  renderAll();
+});
+$('onlyGenre').addEventListener('change',renderDiary);
+$('q').addEventListener('input',renderArt);
+$('diaryList').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-del]'); if(!b) return;
+  if(b.dataset.armed){ del('entries/'+b.dataset.del,b.dataset.del,'entries'); return; }
+  b.dataset.armed='1'; b.textContent='¿Seguro?';
+  setTimeout(()=>{ if(b.isConnected){ delete b.dataset.armed; b.textContent='Borrar'; } },3000);
+});
+$('artList').addEventListener('change',e=>{ const s=e.target.closest('select[data-lvl]'); if(s) saveArtist(s.dataset.lvl,{lvl:s.value}); });
+$('artList').addEventListener('click',e=>{ const b=e.target.closest('button[data-ret]'); if(!b) return;
+  const k=b.dataset.ret; saveArtist(k,{ret:!(S.artists[k]&&S.artists[k].ret)}); });
+
+/* ---------- exportar ---------- */
+let dl=null;
+function plainDownload(name,text){
+  const url=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));
+  const a=document.createElement('a'); a.href=url; a.download=name; document.body.append(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+/* Dentro de Claude se usa su descarga; fuera de Claude (p. ej. GitHub Pages) se usa la descarga normal del navegador. */
+if(!window.claude) $('exportBtn').hidden=false;
+(async()=>{ try{ dl=await window.claude?.use?.('downloads'); }catch(e){ dl=null; } if(dl) $('exportBtn').hidden=false; })();
+function csvCell(v){
+  v=String(v==null?'':v);
+  if(/^[=+\-@\t\r]/.test(v)) v="'"+v;
+  return /[",\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v;
+}
+$('exportBtn').addEventListener('click',async()=>{
+  const es=Object.values(S.entries), msg=$('exportMsg');
+  if(!es.length){ msg.textContent='Aún no hay entradas que exportar.'; return; }
+  es.sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.ts||0)-(b.ts||0));
+  const head=['Fecha','Artista','Álbum','Género','Subgéneros','Canción favorita','Qué aprendí o me sorprendió','Me llevó a escuchar a'];
+  const lines=[head, ...es.map(e=>[e.date,e.artist,e.album,e.root?rootLabel(e.root):'',e.tags,e.fav,e.notes,e.next])].map(r=>r.map(csvCell).join(','));
+  try{
+    const name='diario-musical-'+today()+'.csv', data='﻿'+lines.join('\r\n');
+    if(dl) await dl.save({filename:name,data});
+    else if(!window.claude) plainDownload(name,data);
+    else throw {code:'unavailable'};
+    msg.textContent=es.length+(es.length===1?' entrada exportada.':' entradas exportadas.');
+  }catch(err){
+    msg.textContent = err&&err.code==='declined' ? 'Descarga cancelada.' : 'No se pudo descargar el archivo.';
+  }
+});
+
+buildRoot(); renderAll(); init();
+</script>
+
+</body>
+</html>
