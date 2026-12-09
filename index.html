@@ -65,6 +65,7 @@ textarea{resize:vertical;min-height:84px}
 .meta select{width:auto}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .fields .full{grid-column:1/-1}
+.album-row{grid-column:1/-1;display:grid;grid-template-columns:1fr 110px 160px;gap:12px}
 .fields label{display:flex;flex-direction:column;gap:4px;font:600 12px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);min-width:0}
 .row-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .msg{font-size:14px;color:var(--ok);min-height:1.4em}
@@ -91,7 +92,7 @@ textarea{resize:vertical;min-height:84px}
 .cnt{font:400 12.5px var(--mono);color:var(--muted)}
 @media (max-width:620px){
   .stage{grid-template-columns:1fr;justify-items:start}
-  .fields{grid-template-columns:1fr}
+  .fields,.album-row{grid-template-columns:1fr}
   .item{grid-template-columns:1fr auto}.item .date{grid-column:1/-1}
   .arow{grid-template-columns:1fr 1fr}.arow .n{grid-column:1/-1}
   .controls{grid-template-columns:1fr}
@@ -160,8 +161,11 @@ input[type=number]{background:var(--card);border:1px solid var(--line);border-ra
         <button class="ghost" id="retireBtn" type="button">Retirar del sorteo</button>
       </div>
       <div class="fields">
-        <label>Álbum que escuché <input type="text" id="f-album" placeholder="Título del álbum" autocomplete="off"></label>
-        <label>Fecha <input type="date" id="f-date"></label>
+        <div class="album-row">
+          <label>Álbum que escuché <input type="text" id="f-album" placeholder="Título del álbum" autocomplete="off"></label>
+          <label>Año <input type="number" id="f-year" min="1900" max="2100" step="1" placeholder="Ej. 1975" autocomplete="off"></label>
+          <label>Fecha <input type="date" id="f-date"></label>
+        </div>
         <div class="full rating-box">
           <div class="rating-head">
             <strong>Calificación del álbum</strong>
@@ -193,7 +197,9 @@ input[type=number]{background:var(--card);border:1px solid var(--line);border-ra
       <div class="stat"><b id="s-month">0</b><span id="s-monthLbl">este mes</span></div>
     </div>
     <div class="toolbar" style="margin:16px 0 4px">
+      <input type="text" id="diaryQ" placeholder="Buscar por artista, álbum o año" aria-label="Buscar en el diario" autocomplete="off">
       <label class="check"><input type="checkbox" id="onlyGenre"> Solo el género elegido arriba</label>
+      <span class="cnt" id="diaryCnt"></span>
       <button class="ghost" id="exportBtn" type="button" hidden>Exportar diario (CSV)</button>
       <span class="msg" id="exportMsg" role="status"></span>
     </div>
@@ -349,6 +355,9 @@ function renderDiary(){
   const mon=es.filter(e=>(e.date||'').startsWith(monthKey())).length;
   $('s-total').textContent=all; $('s-art').textContent=arts; $('s-month').textContent=mon; $('s-monthLbl').textContent='en '+monthName();
   if($('onlyGenre').checked) es=es.filter(e=>(S.settings.root==='*'||e.root===S.settings.root) && (S.settings.sub==='*'||(e.tags||'').split(' / ').includes(S.settings.sub)));
+  const dq=$('diaryQ').value.trim().toLowerCase();
+  if(dq) es=es.filter(e=>[e.artist,e.album,e.year].filter(Boolean).join(' ').toLowerCase().includes(dq));
+  $('diaryCnt').textContent=(dq||$('onlyGenre').checked)?`${es.length} de ${all}`:'';
   es.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0));
   const box=$('diaryList');
   if(!es.length){ box.replaceChildren(h('div',{class:'empty',text:all?'No hay entradas con ese filtro.':'Tu diario está vacío. Gira la ruleta, escucha un álbum y guarda aquí lo que te dejó.'})); return; }
@@ -357,7 +366,7 @@ function renderDiary(){
     h('div',{class:'body'},
       h('div',null,
         h('span',{class:'who',text:e.artist}),
-        e.album?h('span',{class:'alb',text:' · '+e.album}):null,
+        e.album?h('span',{class:'alb',text:' · '+e.album+(e.year?' ('+e.year+')':'')}):(e.year?h('span',{class:'alb',text:' · ('+e.year+')'}):null),
         e.rating&&e.rating.score!=null?h('span',{class:'score-badge',text:'★ '+e.rating.score+' / 10'}):null),
       h('div',{class:'tags'}, e.root?h('span',{class:'tag',text:rootLabel(e.root)}):null, ...(e.tags?e.tags.split(' / ').filter(Boolean).slice(0,3).map(t=>h('span',{class:'tag',text:t})):[])),
       e.rating&&e.rating.score!=null?h('div',{class:'small',text:`Desglose (${e.rating.rated}${e.rating.total?'/'+e.rating.total:''} canciones): 10★×${e.rating.r10} · 8★×${e.rating.r8} · 7★×${e.rating.r7} · 5★×${e.rating.r5}`}):null,
@@ -407,7 +416,7 @@ function updateRatingUI(){
   else if(r.total > 0 && r.rated > r.total){ el.textContent=`Calificación: ${sc} / 10 · ⚠ ${r.rated}/${r.total} (excede total)`; }
   else { el.textContent=`Calificación: ${sc} / 10 · ${r.rated} canciones`; el.classList.add('ok'); }
 }
-function resetForm(){ ['f-album','f-fav','f-notes','f-next','f-tracks','f-r10','f-r8','f-r7','f-r5'].forEach(i=>$(i).value=''); $('f-date').value=today(); updateRatingUI(); flash(''); }
+function resetForm(){ ['f-album','f-year','f-fav','f-notes','f-next','f-tracks','f-r10','f-r8','f-r7','f-r5'].forEach(i=>$(i).value=''); $('f-date').value=today(); updateRatingUI(); flash(''); }
 function spin(){
   if(spinning) return;
   const list=pool();
@@ -443,11 +452,12 @@ $('saveBtn').addEventListener('click',async()=>{
   const id='e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   const r=readRating();
   const rating = (r.rated>0 || r.total>0) ? r : null;
-  const e={id,key:current.key,artist:current.name,root:current.root,tags:current.tags.join(' / '),album,date:$('f-date').value||today(),rating,fav:$('f-fav').value.trim(),notes:$('f-notes').value.trim(),next:$('f-next').value.trim(),ts:Date.now()};
+  const year=$('f-year').value.trim();
+  const e={id,key:current.key,artist:current.name,root:current.root,tags:current.tags.join(' / '),album,year,date:$('f-date').value||today(),rating,fav:$('f-fav').value.trim(),notes:$('f-notes').value.trim(),next:$('f-next').value.trim(),ts:Date.now()};
   $('saveBtn').disabled=true;
   await put('entries/'+id,e,id,'entries');
   $('saveBtn').disabled=false;
-  ['f-album','f-fav','f-notes','f-next','f-tracks','f-r10','f-r8','f-r7','f-r5'].forEach(i=>$(i).value='');
+  ['f-album','f-year','f-fav','f-notes','f-next','f-tracks','f-r10','f-r8','f-r7','f-r5'].forEach(i=>$(i).value='');
   updateRatingUI();
   flash('Guardado. Ya puedes girar otra vez.');
 });
@@ -458,6 +468,7 @@ document.querySelector('.tabs').addEventListener('click',e=>{
   renderAll();
 });
 $('onlyGenre').addEventListener('change',renderDiary);
+$('diaryQ').addEventListener('input',renderDiary);
 $('q').addEventListener('input',renderArt);
 $('diaryList').addEventListener('click',e=>{
   const b=e.target.closest('button[data-del]'); if(!b) return;
@@ -503,8 +514,8 @@ $('exportBtn').addEventListener('click',async()=>{
   const es=Object.values(S.entries), msg=$('exportMsg');
   if(!es.length){ msg.textContent='Aún no hay entradas que exportar.'; return; }
   es.sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.ts||0)-(b.ts||0));
-  const head=['Fecha','Artista','Álbum','Calificación','Total canciones','Peso 10','Peso 8','Peso 7','Peso 5','Género','Subgéneros','Canción favorita','Qué aprendí o me sorprendió','Me llevó a escuchar a'];
-  const lines=[head, ...es.map(e=>[e.date,e.artist,e.album,e.rating&&e.rating.score!=null?e.rating.score:'',e.rating&&e.rating.total?e.rating.total:'',e.rating?e.rating.r10:'',e.rating?e.rating.r8:'',e.rating?e.rating.r7:'',e.rating?e.rating.r5:'',e.root?rootLabel(e.root):'',e.tags,e.fav,e.notes,e.next])].map(r=>r.map(csvCell).join(','));
+  const head=['Fecha','Artista','Álbum','Año','Calificación','Total canciones','Peso 10','Peso 8','Peso 7','Peso 5','Género','Subgéneros','Canción favorita','Qué aprendí o me sorprendió','Me llevó a escuchar a'];
+  const lines=[head, ...es.map(e=>[e.date,e.artist,e.album,e.year||'',e.rating&&e.rating.score!=null?e.rating.score:'',e.rating&&e.rating.total?e.rating.total:'',e.rating?e.rating.r10:'',e.rating?e.rating.r8:'',e.rating?e.rating.r7:'',e.rating?e.rating.r5:'',e.root?rootLabel(e.root):'',e.tags,e.fav,e.notes,e.next])].map(r=>r.map(csvCell).join(','));
   try{
     const name='diario-musical-'+today()+'.csv', data='﻿'+lines.join('\r\n');
     if(dl) await dl.save({filename:name,data});
