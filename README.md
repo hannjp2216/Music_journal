@@ -33,18 +33,3 @@ $$\text{Calificación} = \frac{10\,n_{10} + 8\,n_{8} + 7\,n_{7} + 5\,n_{5}}{n_{1
 
 La cabecera de calificación avisa si el total calificado coincide con el total de canciones del álbum, si es parcial o si excede el total.
 
-## Uso
-
-### En entorno Claude / artifact
-Abre el HTML dentro del entorno compatible; si `db` y `downloads` están disponibles, usará sincronización en cuenta y guardado nativo.
-
-### Uso local o GitHub Pages
-1. Guarda el archivo como `index.html`.
-2. Ábrelo en tu navegador o publícalo en GitHub Pages.
-3. Fuera de Claude, los datos se guardan en `localStorage` (`ruleta-musical-v1`) y el botón **Exportar diario (CSV)** descarga el archivo directamente.
-
-## Notas técnicas y pendientes conocidos
-
-- **Artistas personalizados en `init()`:** al cargar desde la nube (`db`), el código actual escucha `entries`, `artists` y `settings/main`, pero no suscribe un `onSnapshot` para `customArtists` (a diferencia de `put('customArtists/' + key, ...)`). Si vas a usar sincronización en la nube con artistas añadidos a mano, conviene agregar ese listener.
-- **Consistencia de `root` en `addArtBtn`:** si agregas un artista con un género nuevo, queda disponible en el selector, aunque `rootLabel` solo trata `'No lo sé'` como `'Sin clasificar'`.
-- **Fuentes externas:** carga `Bricolage Grotesque`, `Instrument Sans` y `JetBrains Mono` desde Google Fonts; sin conexión caerá a las fuentes del sistema.
